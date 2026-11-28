@@ -279,7 +279,15 @@ PHRASES = {
 
 ✅ **Done when:** `explain(profile)` returns `{positives, negatives, text, suggested_product}` for 5 hand-picked profiles, and the sentences read naturally.
 
-### Step 8 — Artifacts + manifest
+### Step 8 — Artifacts + manifest ✅ Done 2026-11-29
+
+> **Done:**
+> - `src/greenlend/artifacts.py`: `finalize()` runs at the end of `train` and of `priority`. It writes `manifest.json → artifacts` (sha256 + bytes of every committed artifact) and `environment` (Python, scikit-learn, LightGBM, numpy, pandas, SHAP, joblib versions). It also checks the size budget (≤ 25 MB per file, ≤ 50 MB total) and `check_table` on every committed parquet. `verify()` detects stale or edited artifacts.
+> - **Pinned versions:** `requirements.txt` and `requirements-dev.txt` use `==`; `.python-version` is 3.12; `packages.txt` (`libgomp1`) is for Linux/Streamlit Cloud. The service warns at startup if scikit-learn or LightGBM differ from the saved model; `/health` shows `environment_ok` and `version_mismatches`.
+> - `tests/test_artifacts.py`: the manifest matches the files; one `model_version` across metrics, priority and manifest (so train → priority ran in order); versions and pins match the saved model; the allow-list in code equals `.gitignore`; local-only files are ignored; the budget holds.
+> - `make verify` (`scripts/verify_pipeline.py`) reruns train + priority in a temp folder. Result: the model, the cohorts and the metrics are reproduced exactly.
+> - Committed artifacts total 1.4 MB.
+
 Save to `artifacts/`:
 - `model_a_africa.joblib`: the whole `Pipeline`
 - `metrics.json`

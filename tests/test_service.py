@@ -85,6 +85,7 @@ def test_health(svc):
     assert {"model_a_africa.joblib", "metrics.json"} <= set(h["artifacts"])
     assert h["bankable_bar_source"]
     assert set(h["stubs"]) <= {"explain", "cohorts"}
+    assert h["environment_ok"] is True, h["version_mismatches"]
 
 
 def test_gender_is_ignored(svc):

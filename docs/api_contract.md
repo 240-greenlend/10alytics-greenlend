@@ -180,10 +180,12 @@ Query names map to service arguments: `location` → `location_type`, `phone` �
  "bankable_bar": 0.7539,
  "bankable_bar_by_country": {"Kenya": 0.8237, "Rwanda": 0.6035, "Tanzania": 0.7557, "Uganda": 0.6809},
  "bar_policy": "per_country", "bankable_bar_source": "oof_5fold",
- "stubs": []}
+ "stubs": [],
+ "environment_ok": true, "version_mismatches": {}}
 ```
 
 - `artifact_hash` covers **every file that changes an answer**: model, `metrics.json` (holds `bankable_bar`) and the cohort file. If any of them changes, the hash changes, so the UI can detect "data updated" even when the model is the same.
+- `environment_ok` is false if the running scikit-learn or LightGBM differ from the versions the model was saved with (`manifest.json → environment`). Install the pinned `requirements.txt`. `version_mismatches` lists `{package: {saved_with, running}}`.
 - `bankable_bar` in `/health` is the overall median (reference). With `bar_policy: "per_country"` the segment uses `bankable_bar_by_country[country]`, which is also what `/score` returns as `bankable_bar`.
 - `bankable_bar_source` says where the bar came from (`oof_5fold` = median out-of-fold score of account holders). The bar and the deployed model come from the same training run; `metrics.json → bankable_bar_check` records that the deployed model flags about X% of the unbanked (reference run: 6.0% vs 7.0%, tolerance 3 pts).
 

@@ -7,7 +7,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 |---|---|---|---|---|---|---|
 | ✅ | 6 | OOF scores, `bankable_bar`, X%, cohort table | Hà | 28/11 11:00 | 28/11 20:00 | Include `api_contract.md` and the functions `score()`, `explain()`, `load_cohorts()` |
 | ✅ | 7 | SHAP + explanation templates + `docs/api_contract.md` | Hà | 28/11 14:00 | 28/11 23:00 | |
-| ☐ | 8 | Artifacts, manifest, pinned versions, data-policy test | Hà | 28/11 15:00 | 29/11 00:00 | |
+| ✅ | 8 | Artifacts, manifest, pinned versions, data-policy test | Hà | 28/11 15:00 | 29/11 00:00 | |
 | ☐ | 9 | FastAPI + tests | Ramsey | 29/11 03:00 | 29/11 12:00 | Start as soon as Hà finishes Step 8. The API is only a thin wrapper around Hà's functions |
 | ☐ | 11a | Deploy the API to Render; set up a ping to keep it awake | Ramsey | 29/11 06:00 | 29/11 15:00 | ⛳ Must-have milestone. Set `LLM_ENABLED` and the API key on Render |
 | ☐ | 12 | B-2: Enterprise Surveys indicators, `green.py`, Y%, sensitivity checks | Refilwe | 29/11 10:00 | 29/11 19:00 | Lock the green matrix column list by 06:00 UTC |

@@ -1,7 +1,7 @@
 -r requirements.txt
 # Notebooks / EDA only (not needed to deploy)
-matplotlib>=3.8
-jupyterlab
-ipykernel
-nbformat
-nbconvert
+matplotlib==3.11.2
+jupyterlab==4.6.6
+ipykernel==7.4.0
+nbformat==5.11.1
+nbconvert==7.17.2

@@ -15,6 +15,9 @@ train-quick:
 
 pipeline: etl train priority
 
+verify:
+	python scripts/verify_pipeline.py
+
 inspect:
 	python scripts/inspect_model.py
 
@@ -27,4 +30,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: check-data etl train priority train-quick inspect pipeline api ui test
+.PHONY: check-data etl train priority train-quick inspect pipeline verify api ui test

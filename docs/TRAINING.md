@@ -176,7 +176,8 @@ Small groups (e.g. Uganda, 36 account holders in the hold-out) give noisy recall
 - [ ] X% between ~3% and ~30%: plausible
 - [ ] Fairness flags reviewed; numbers copied to [LIMITS.md](LIMITS.md) (B2, B4–B7, C2)
 - [ ] `make test` passes (includes `tests/test_data_policy.py`)
-- [ ] `make priority` run again (train rewrites `metrics.json`)
+- [ ] `make priority` run again (train rewrites `metrics.json`); `tests/test_artifacts.py` fails if you forget
+- [ ] `make verify` reproduces the artifacts (optional, ~1 min)
 - [ ] Commit: `git add artifacts/model_a_africa.joblib artifacts/metrics.json artifacts/manifest.json artifacts/priority_cohorts.parquet`
 
 ### Where the numbers go in LIMITS.md

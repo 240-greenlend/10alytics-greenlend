@@ -27,6 +27,7 @@ import json
 import math
 import numbers
 import os
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +35,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from greenlend import schemas
+from greenlend import artifacts, schemas
 from greenlend.explain import Explainer, explain_rows, suggest_product
 from greenlend.presets import PRESETS
 
@@ -195,6 +196,18 @@ class GreenLendService:
         self.explainers = {name: Explainer(pipe) for name, pipe in self.models.items()}
 
         self.stubs: list[str] = []
+
+        # The model is a pickle: it must run on the scikit-learn / LightGBM versions it was
+        # saved with (requirements.txt pins them). Warn instead of crashing, so a demo
+        # still starts; /health shows the mismatch.
+        manifest_path = self.artifact_dir / artifacts.MANIFEST
+        recorded = (json.loads(manifest_path.read_text()).get("environment", {})
+                    if manifest_path.exists() else {})
+        self.version_mismatches = artifacts.version_mismatches(recorded) if recorded else {}
+        strict = {k: v for k, v in self.version_mismatches.items() if k in artifacts.STRICT_PACKAGES}
+        if strict:
+            warnings.warn(f"model was saved with different library versions {strict}; "
+                          "install the pinned requirements.txt", RuntimeWarning, stacklevel=2)
         if cohort_path.exists():
             self._cohorts = load_cohorts(cohort_path)
         else:
@@ -267,6 +280,9 @@ class GreenLendService:
             "bar_policy": self.bar_policy,
             "bankable_bar_source": self.bankable_bar_source,
             "stubs": list(self.stubs),
+            "environment_ok": not any(k in artifacts.STRICT_PACKAGES for k in self.version_mismatches),
+            "version_mismatches": {k: {"saved_with": a, "running": b}
+                                   for k, (a, b) in self.version_mismatches.items()},
         }
 
 

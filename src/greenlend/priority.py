@@ -32,7 +32,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from greenlend import schemas
+from greenlend import artifacts, schemas
 from greenlend.data_policy import MIN_COHORT_SIZE, check_table
 from greenlend.explain import Explainer, explain_rows, suggest_product
 from greenlend.train_a import DEFAULT_DATA, DEFAULT_OUT, FEATURES, Config, build_models, cross_validate, row_bars
@@ -252,6 +252,7 @@ def run(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, verbose: bo
         "people_in_cohorts": int(cohorts["n_unbanked"].sum()),
     }
     metrics_path.write_text(json.dumps(metrics, indent=2, allow_nan=False) + "\n")
+    artifacts.finalize(out_dir, verbose=verbose)  # 8. hashes must be taken after the last write
     log(f"Saved priority_cohorts.parquet ({len(cohorts)} rows, committed), priority_list.parquet "
         f"({len(plist):,} rows, LOCAL ONLY), metrics.json 'priority' · {time.time() - t0:.0f}s")
     return metrics["priority"]

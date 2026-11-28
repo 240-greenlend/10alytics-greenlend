@@ -43,7 +43,7 @@ from sklearn.model_selection import StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from greenlend import schemas
+from greenlend import artifacts, schemas
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA = ROOT / "data" / "processed" / "zindi_clean.parquet"
@@ -438,6 +438,7 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
         "artifacts": [model_file, "metrics.json"],
     }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    artifacts.finalize(out_dir, manifest_path, verbose=verbose)
 
     log(f"Saved {out_dir / model_file}, metrics.json, manifest entry 'africa' · {time.time() - t0:.0f}s")
     return metrics

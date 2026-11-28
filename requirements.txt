@@ -1,16 +1,21 @@
-pandas>=2.2
-pyarrow
-openpyxl
-pandera>=0.20
-scikit-learn>=1.5
-lightgbm>=4.3
-shap>=0.45
-joblib
-fastapi>=0.110
-uvicorn[standard]
-pydantic>=2.6
-streamlit>=1.35
-plotly>=5.20
-requests
-httpx
-pytest
+# Pinned (Step 8): the model in artifacts/ is a pickle and must load with the
+# same scikit-learn / LightGBM it was saved with (see manifest.json "environment").
+# Upgrade only together with a retrain: edit the pins, `make pipeline`, commit both.
+# Python 3.12 (.python-version). On Linux, LightGBM needs libgomp1 (packages.txt).
+pandas==3.1.1
+numpy==2.5.5
+pyarrow==26.0.1
+openpyxl==3.1.5
+pandera==0.36.0
+scikit-learn==1.9.1
+lightgbm==4.7.0
+shap==0.54.1
+joblib==1.6.0
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.4
+streamlit==1.67.0
+plotly==7.2.0
+requests==2.34.2
+httpx==0.29.0
+pytest==9.2.0
