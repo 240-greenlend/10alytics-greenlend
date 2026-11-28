@@ -12,6 +12,9 @@ train-quick:
 
 pipeline: etl train
 
+inspect:
+	python scripts/inspect_model.py
+
 api:
 	uvicorn greenlend.api:app --reload
 
@@ -21,4 +24,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: check-data etl train train-quick pipeline api ui test
+.PHONY: check-data etl train train-quick inspect pipeline api ui test
