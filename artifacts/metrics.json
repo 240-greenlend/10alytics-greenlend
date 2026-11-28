@@ -1,5 +1,5 @@
 {
-  "model_version": "africa-2026-11-28-9c21316",
+  "model_version": "africa-2026-11-28-4f770b5",
   "score_type": "inclusion_score_uncalibrated",
   "winner": "lgbm",
   "base_rate": 0.14079238224791701,
@@ -82,6 +82,16 @@
   },
   "bankable_bar": 0.7539356553396466,
   "bankable_bar_definition": "median out-of-fold score of account holders (train 80%)",
+  "bankable_bar_source": "oof_5fold",
+  "bankable_bar_check": {
+    "x_pct_reference": 0.05985654217165471,
+    "x_pct_reference_source": "holdout 20%, model fit on train 80%",
+    "x_pct_deployed_model": 0.04962398575103898,
+    "x_pct_deployed_model_source": "final model, all labelled rows (in-sample)",
+    "abs_diff": 0.010232556420615727,
+    "tolerance": 0.03,
+    "ok": true
+  },
   "reference_only": {
     "f1_threshold": 0.6857636773962573
   },
