@@ -16,7 +16,7 @@ This file is the agreement between the model side and the API/UI side. Build aga
 |---|---|---|
 | `score()` | ✅ **Real**: trained model + `bankable_bar` from `metrics.json` | (done) |
 | `explain()` | 🟡 **Stub**: real score and real `suggested_product`; `positives`, `negatives` and `text` are placeholders; `source: "stub"` | Step 7 (Hà, 28/11 14:00 UTC) |
-| `cohorts()` | 🟡 **Stub**: 3 invented rows with `data_source: "stub_example"` until `artifacts/priority_cohorts.parquet` exists | Step 6 (Hà, 28/11 11:00 UTC) |
+| `cohorts()` | ✅ **Real**: 81 cohorts from `artifacts/priority_cohorts.parquet` (built by `make priority`). Falls back to 3 stub rows (`data_source: "stub_example"`) only if the file is missing | (done, Step 6) |
 | `presets()` | ✅ **Real**: 5 hand-made profiles in [`presets.py`](../src/greenlend/presets.py) | (done) |
 | `health()` | ✅ **Real**; `stubs` lists what is still stubbed | (done) |
 | `/decisions` | Lives in the **API only** (SQLite). In local mode the UI keeps decisions in `st.session_state` + CSV download | Step 9 (Ramsey) |
@@ -91,7 +91,8 @@ Example (preset "Wanjiru, 34, Nairobi trader"):
   "inclusion_score": 0.8877,
   "score_type": "ranking_score",
   "segment": "underserved_likely",
-  "bankable_bar": 0.7539,
+  "bankable_bar": 0.8237,
+  "bar_policy": "per_country",
   "model": "africa",
   "model_version": "africa-2026-11-28-9c21316",
   "data_source": "zindi_financial_inclusion_africa"
@@ -101,7 +102,8 @@ Example (preset "Wanjiru, 34, Nairobi trader"):
 |---|---|
 | `inclusion_score` | 0–1, 4 decimals. **Ranking score, not a probability.** The UI shows `round(x*100)` as "89 / 100", never with "%". |
 | `segment` | `"underserved_likely"` if `inclusion_score >= bankable_bar`, else `"low"`. (`"banked_like"` exists only in the local per-person list.) |
-| `bankable_bar` | The single operating point (PLAN §3.3 rule 9). The UI may draw it as a marker. Never recompute it. |
+| `bankable_bar` | The operating bar **for this person's country** (PLAN §3.3 rule 9; Kenya 0.824 · Rwanda 0.604 · Tanzania 0.756 · Uganda 0.681). The UI may draw it as a marker. Never recompute it. |
+| `bar_policy` | `"per_country"` (default) or `"global"`. The UI caption can say "bar for Kenya". |
 | `model_version`, `data_source` | Provenance. Show them in the footer (PLAN §3.3 rule 4). |
 
 ### 4.2 `explain(profile, model="africa")` → `POST /explain`
@@ -167,12 +169,15 @@ Query names map to service arguments: `location` → `location_type`, `phone` �
 {"status": "ok", "model_versions": {"africa": "africa-2026-11-28-9c21316"},
  "artifact_hash": "<sha256 over the hashes below>",
  "artifacts": {"model_a_africa.joblib": "<sha256>", "metrics.json": "<sha256>", "priority_cohorts.parquet": "<sha256>"},
- "bankable_bar": 0.7539, "bankable_bar_source": "oof_5fold",
- "stubs": ["explain", "cohorts"]}
+ "bankable_bar": 0.7539,
+ "bankable_bar_by_country": {"Kenya": 0.8237, "Rwanda": 0.6035, "Tanzania": 0.7557, "Uganda": 0.6809},
+ "bar_policy": "per_country", "bankable_bar_source": "oof_5fold",
+ "stubs": ["explain"]}
 ```
 
 - `artifact_hash` covers **every file that changes an answer**: model, `metrics.json` (holds `bankable_bar`) and the cohort file. If any of them changes, the hash changes, so the UI can detect "data updated" even when the model is the same.
-- `bankable_bar_source` says where the bar came from (`oof_5fold` = median out-of-fold score of account holders). The bar and the deployed model come from the same training run; `metrics.json → bankable_bar_check` records that the deployed model flags about X% of the unbanked (reference run: 5.0% vs 6.0%, tolerance 3 pts).
+- `bankable_bar` in `/health` is the overall median (reference). With `bar_policy: "per_country"` the segment uses `bankable_bar_by_country[country]`, which is also what `/score` returns as `bankable_bar`.
+- `bankable_bar_source` says where the bar came from (`oof_5fold` = median out-of-fold score of account holders). The bar and the deployed model come from the same training run; `metrics.json → bankable_bar_check` records that the deployed model flags about X% of the unbanked (reference run: 6.0% vs 7.0%, tolerance 3 pts).
 
 ### 4.6 `POST /decisions` (API only, not in the service)
 ```

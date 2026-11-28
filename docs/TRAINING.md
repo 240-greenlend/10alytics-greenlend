@@ -53,6 +53,17 @@ python -m greenlend.train_a --calibrate              # optional upgrade: no clas
 
 ---
 
+### Then build the priority cohorts (Step 6)
+```bash
+make priority   # = python -m greenlend.priority
+```
+Uses the winner, config and `bankable_bar` from `metrics.json` (never recomputes the bar), scores every row out-of-fold, and writes:
+- `priority_cohorts.parquet` ✅ commit (aggregates, cohorts < 20 suppressed, passes `check_table`)
+- `priority_list.parquet` ❌ local only (one row per person; gitignored, never deployed)
+- a `priority` section in `metrics.json` (X% overall and per country, suppression)
+
+`make train` rewrites `metrics.json` and drops that section, so **always run `make priority` after `make train`** (or `make pipeline`).
+
 ## 4. What the run does
 
 ```
@@ -81,13 +92,16 @@ Reference run: 2026-11-28, seed 42, LightGBM 4.7, scikit-learn 1.9. Your numbers
 Data: 23,524 rows · base rate 14.1% · train 18,819 / hold-out 4,705
 CV logreg  PR-AUC 0.565 ± 0.007 · ROC-AUC 0.854 · recall@10% 0.431
 CV lgbm    PR-AUC 0.577 ± 0.011 · ROC-AUC 0.855 · recall@10% 0.445
-Winner: lgbm · bankable_bar = 0.7539 (F1 threshold 0.6858, reference only)
-Hold-out lgbm: PR-AUC 0.547 · ROC-AUC 0.846 · X% (unbanked flagged) 6.0%
-Bar check: deployed model flags 5.0% of the unbanked vs reference X% 6.0% (ok)
-  fairness gender            recall gap 11.9 pts  ⚠ gap > 10 pts
-  fairness location          recall gap 29.4 pts  ⚠ gap > 10 pts
-  fairness country           recall gap 28.7 pts  ⚠ gap > 10 pts
-  fairness gender_x_location recall gap 39.0 pts  ⚠ gap > 10 pts
+Winner: lgbm · bar policy per_country · global bar 0.7539 · per country: Kenya 0.824 · Rwanda 0.604 · Tanzania 0.756 · Uganda 0.681 (F1 threshold 0.6858, reference only)
+Hold-out lgbm: PR-AUC 0.547 · ROC-AUC 0.846 · X% (unbanked flagged) 7.0% (global bar: 6.0%)
+  fairness recall gap       global bar → per-country bar
+  gender                   11.9 pts →  11.6 pts  ⚠ gap > 10 pts
+  location                 29.4 pts →  27.4 pts  ⚠ gap > 10 pts
+  country                  28.7 pts →   3.2 pts
+  gender_x_location        39.0 pts →  37.2 pts  ⚠ gap > 10 pts
+lgbm − logreg: CV PR-AUC better in 5/5 folds · hold-out PR-AUC +0.017 [95% CI -0.002, +0.035] · recall_at_10 -0.011 [-0.032, +0.013]
+Bar sensitivity (hold-out X%): p25 26.6% · p50 7.0% · p75 1.3%
+Bar check: deployed model flags 6.0% of the unbanked vs reference X% 7.0% (ok)
 ```
 
 | Line | How to read it |
@@ -95,10 +109,11 @@ Bar check: deployed model flags 5.0% of the unbanked vs reference X% 6.0% (ok)
 | PR-AUC 0.547 | About **3.9×** the base rate (0.141), which is what a random ranking would score. Main headline metric. |
 | ROC-AUC 0.846 | Good ranking overall |
 | recall@10% 0.42 | Calling the top 10% by score finds 42% of all account holders. A random 10% would find 10%. |
-| LGBM vs LogReg | LightGBM wins, but only **narrowly**: CV PR-AUC +0.012, hold-out +0.017, and on the hold-out LogReg's recall@10% is slightly higher (0.432 vs 0.421). Say so honestly. LightGBM is kept because it learns country-specific patterns (EDA: codings differ by country). |
-| bankable_bar 0.754 | "At least as bankable as a typical account holder". Scores are inflated by class weights, which is why the bar is high (see calibration below). |
-| X% 6.0% | On the hold-out, **6% of the unbanked** look at least as bankable as a typical account holder. Step 6 recomputes X% on all rows. |
-| ⚠ fairness gaps | See §7. These are **findings to report**, not bugs. |
+| bar policy per_country | One `bankable_bar` per country = median OOF score of that country's account holders (team decision 2026-11-28). `--bar-policy global` gives the old single bar. Scores are inflated by class weights, which is why the bars are high (see calibration below). |
+| X% 7.0% | On the hold-out, **7% of the unbanked** look at least as bankable as a typical account holder in their country (6.0% with one global bar). Step 6 recomputes X% out-of-fold on all rows. |
+| fairness global → per-country | The per-country bar closes the **country** gap (28.7 → 3.2) but barely moves gender / location (see §7). These are **findings to report**, not bugs. |
+| lgbm − logreg | LightGBM wins in 5/5 folds, but the hold-out PR-AUC gain (+0.017) has a 95% CI that includes 0, and recall@10% is a tie. Report it as "consistently but only slightly better" (LIMITS.md B7). |
+| Bar sensitivity | X% if the bar were the 25th / 50th / 75th percentile of account holders' scores: **1% to 27%** depending on strictness (LIMITS.md B5). |
 
 ---
 
@@ -109,11 +124,14 @@ Bar check: deployed model flags 5.0% of the unbanked vs reference X% 6.0% (ok)
 | `holdout.pr_auc`, `holdout.roc_auc`, `holdout.recall_at_10` | Slide "Model results", MODEL_CARD |
 | `holdout.baseline_logreg` | "vs baseline" comparison |
 | `cv.<model>.<metric>.mean/std` | Stability (± across folds) |
-| `bankable_bar` | Used by Step 6 (cohorts) and Step 9 (API segment). **Never recompute it elsewhere.** |
+| `bar_policy`, `bankable_bar_by_country` | The operating bars (one per country). Used by Step 6 (cohorts) and Step 9 (API segment). **Never recompute them elsewhere.** |
+| `bankable_bar` | Overall median, kept for reference (the operating bar when `bar_policy == "global"`) |
 | `bankable_bar_source` | Where the bar came from: `oof_5fold` (out-of-fold scores of the CV models) |
 | `bankable_bar_check` | Proof the bar fits the **deployed** model: share of the unbanked the final model scores ≥ bar vs the hold-out X%. `ok` if within 3 pts. If `ok` is false, don't ship: the bar and the model are on different scales. |
-| `holdout.at_bankable_bar` | Flag rate, recall, precision and X% at the operating point |
-| `fairness_at_bankable_bar` | Fairness table (slide + MODEL_CARD) |
+| `holdout.at_bankable_bar`, `holdout.at_global_bar` | Flag rate, recall, precision and X% at the operating bars, and at one global bar for comparison |
+| `bar_sensitivity.p25/p50/p75` | Bars, hold-out metrics and fairness gaps if the bar were that percentile |
+| `model_comparison` | LightGBM − LogReg: per-fold CV differences and a paired bootstrap 95% CI on the hold-out |
+| `fairness_at_bankable_bar`, `fairness_at_global_bar`, `fairness_comparison` | Fairness table, before/after the per-country bar (slide + MODEL_CARD) |
 | `calibration_bins` | Evidence that the score is not a probability |
 | `reference_only.f1_threshold` | Reference only, not used anywhere |
 
@@ -127,23 +145,24 @@ Bar check: deployed model flags 5.0% of the unbanked vs reference X% 6.0% (ok)
 
 ## 7. Fairness: what the reference run shows
 
-At `bankable_bar` on the hold-out, **recall** = share of real account holders the model flags. A lower recall means the model is worse at recognising bankable people in that group.
+At the operating bar on the hold-out, **recall** = share of real account holders the model flags. A lower recall means the model is worse at recognising bankable people in that group.
 
-| Group | Recall | Flag rate | X% (unbanked flagged) |
-|---|---|---|---|
-| Female | 39.8% | 8.7% | 5.2% |
-| Male | 51.7% | 16.1% | 7.3% |
-| Rural | 32.4% | 7.2% | 3.8% |
-| Urban | 61.8% | 18.6% | 9.5% |
-| **Female · Rural** | **26.8%** | 4.7% | 2.5% |
-| Male · Urban | 65.8% | 23.0% | 9.3% |
+**Decision (2026-11-28): one `bankable_bar` per country.** With one global bar all four groupings were flagged. The full before/after table is in [LIMITS.md C2](LIMITS.md) (slide "Fairness" + MODEL_CARD). Summary of the recall gaps:
 
-**Interpretation:** gender is not an input, but the model still recognises bankable **rural women** far less well. It relies on signals (formal job, education, urban) that rural women have less of. This is the expected effect of proxies (EDA §5 and LIMITS.md C1).
+| Grouping | One global bar | Bar per country |
+|---|---|---|
+| Gender | 11.9 pts ⚠ | 11.6 pts ⚠ |
+| Location | 29.4 pts ⚠ | 27.4 pts ⚠ |
+| Country | 28.7 pts ⚠ | **3.2 pts ✅** |
+| Gender × location | 39.0 pts ⚠ | 37.2 pts ⚠ |
+| Female · Rural recall | 26.8% | 28.1% |
 
-**Don't "fix" this silently.** Options to discuss as a team:
-1. **Report it** (minimum): fairness slide + MODEL_CARD. Already computed.
+**Interpretation:** the country fix works for countries only. The gender and urban/rural gaps exist *inside* each country. Gender is not an input, but the model relies on signals (formal job, education, urban) that rural women have less of. This is the expected effect of proxies (EDA §5 and LIMITS.md C1).
+
+**Don't "fix" the rest silently.** Options to discuss as a team:
+1. **Report it** (done): fairness slide + MODEL_CARD.
 2. **Use it in the product:** the cohort view (Step 6) lets Amina deliberately target rural women's segments, ranked *within* the segment rather than against urban men.
-3. **Group-specific thresholds:** possible, but this is a policy choice with legal and ethical weight. Only do it with an explicit team decision, and document it.
+3. **Further group-specific bars** (e.g. country × location): a policy choice with legal and ethical weight. Only with an explicit team decision. Bars by gender are ruled out.
 
 Small groups (e.g. Uganda, 36 account holders in the hold-out) give noisy recall. Treat country gaps as indicative.
 
@@ -155,17 +174,20 @@ Small groups (e.g. Uganda, 36 account holders in the hold-out) give noisy recall
 - [ ] Hold-out PR-AUC well above the base rate 0.141
 - [ ] Calibration bins rise monotonically at the top (a ranking still works even if the mid bins wobble)
 - [ ] X% between ~3% and ~30%: plausible
-- [ ] Fairness flags reviewed; numbers copied to [LIMITS.md](LIMITS.md) (`[after Step 5]` placeholders)
+- [ ] Fairness flags reviewed; numbers copied to [LIMITS.md](LIMITS.md) (B2, B4–B7, C2)
 - [ ] `make test` passes (includes `tests/test_data_policy.py`)
-- [ ] Commit: `git add artifacts/model_a_africa.joblib artifacts/metrics.json artifacts/manifest.json`
+- [ ] `make priority` run again (train rewrites `metrics.json`)
+- [ ] Commit: `git add artifacts/model_a_africa.joblib artifacts/metrics.json artifacts/manifest.json artifacts/priority_cohorts.parquet`
 
 ### Where the numbers go in LIMITS.md
-| Placeholder | `metrics.json` field |
+| Section | `metrics.json` field |
 |---|---|
 | B2 calibration table | `calibration_bins` |
-| B4 `bankable_bar` | `bankable_bar` |
-| B5 PR-AUC / ROC-AUC / recall@10% / baseline | `holdout.*`, `holdout.baseline_logreg` |
-| C1 audit result | `fairness_at_bankable_bar` |
+| B4 bars per country | `bankable_bar_by_country`, `bankable_bar` |
+| B5 X% sensitivity | `bar_sensitivity`, `priority.x_pct_sensitivity` |
+| B6 PR-AUC / ROC-AUC / recall@10% / baseline | `holdout.*`, `holdout.baseline_logreg` |
+| B7 LightGBM vs baseline | `model_comparison` |
+| C2 fairness table | `fairness_at_global_bar`, `fairness_at_bankable_bar` |
 
 ---
 

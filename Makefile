@@ -7,10 +7,13 @@ etl: check-data
 train:
 	python -m greenlend.train_a --model africa
 
+priority:
+	python -m greenlend.priority
+
 train-quick:
 	python -m greenlend.train_a --model africa --quick --out-dir /tmp/greenlend-quick
 
-pipeline: etl train
+pipeline: etl train priority
 
 inspect:
 	python scripts/inspect_model.py
@@ -24,4 +27,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: check-data etl train train-quick inspect pipeline api ui test
+.PHONY: check-data etl train priority train-quick inspect pipeline api ui test

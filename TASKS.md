@@ -5,7 +5,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 
 | ✓ | Step | Task | Owner | Due (UTC) | Japan time (Hà) | Notes |
 |---|---|---|---|---|---|---|
-| ☐ | 6 | OOF scores, `bankable_bar`, X%, cohort table | Hà | 28/11 11:00 | 28/11 20:00 | Include `api_contract.md` and the functions `score()`, `explain()`, `load_cohorts()` |
+| ✅ | 6 | OOF scores, `bankable_bar`, X%, cohort table | Hà | 28/11 11:00 | 28/11 20:00 | Include `api_contract.md` and the functions `score()`, `explain()`, `load_cohorts()` |
 | ☐ | 7 | SHAP + explanation templates + `docs/api_contract.md` | Hà | 28/11 14:00 | 28/11 23:00 | |
 | ☐ | 8 | Artifacts, manifest, pinned versions, data-policy test | Hà | 28/11 15:00 | 29/11 00:00 | |
 | ☐ | 9 | FastAPI + tests | Ramsey | 29/11 03:00 | 29/11 12:00 | Start as soon as Hà finishes Step 8. The API is only a thin wrapper around Hà's functions |
