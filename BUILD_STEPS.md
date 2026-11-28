@@ -244,7 +244,15 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
 
 ✅ **Done when:** X% is plausible overall and per country (not 0% and not 90%), `priority_cohorts.parquet` passes `check_table`, and the share of people in suppressed cohorts is reported.
 
-### Step 7 — SHAP + template explanations (`src/greenlend/explain.py`)
+### Step 7 — SHAP + template explanations (`src/greenlend/explain.py`) ✅ Done 2026-11-28
+
+> **Done:** `Explainer(pipe)` (TreeExplainer rebuilt at startup; a LogReg winner is explained with coef × value) → per-feature log-odds, which add up exactly to the model's raw score (tested). Top 3 ± reasons with |impact| ≥ 0.05; phrases for every category value. `service.explain()` is real (`source: "template"`, `stubs == []`), about 7 ms per profile after a ~3 s startup. `make priority` precomputes `explanation_text` for the local list. Tests: `tests/test_explain.py`.
+>
+> **Changes vs the plan below:**
+> - Wording is "Signals that raise the score: … Main barriers: …", not "Prioritised because…" (LIMITS B3: correlation, not cause).
+> - `country` is never listed as a reason. It is market context, and the bar is already per country.
+> - If score and bar round to the same number, both are shown with one decimal (e.g. "82.3 … bar (82.4)").
+> - The local list uses the deployed model's SHAP reasons with the person's out-of-fold score. Reasons and score come from slightly different models; that is acceptable for a local demo list.
 1. `explainer = shap.TreeExplainer(pipe.named_steps["model"])`; get `X_t = pipe.named_steps["pre"].transform(X)`.
 2. `sv = explainer.shap_values(X_t)`. Some SHAP versions return a list for binary models; if so, take `sv[1]`.
 3. **Map one-hot columns back to the original features** by summing the SHAP values of every column whose name starts with `cat__{feature}_`. You get one value per original feature.
@@ -271,7 +279,15 @@ PHRASES = {
 
 ✅ **Done when:** `explain(profile)` returns `{positives, negatives, text, suggested_product}` for 5 hand-picked profiles, and the sentences read naturally.
 
-### Step 8 — Artifacts + manifest
+### Step 8 — Artifacts + manifest ✅ Done 2026-11-29
+
+> **Done:**
+> - `src/greenlend/artifacts.py`: `finalize()` runs at the end of `train` and of `priority`. It writes `manifest.json → artifacts` (sha256 + bytes of every committed artifact) and `environment` (Python, scikit-learn, LightGBM, numpy, pandas, SHAP, joblib versions). It also checks the size budget (≤ 25 MB per file, ≤ 50 MB total) and `check_table` on every committed parquet. `verify()` detects stale or edited artifacts.
+> - **Pinned versions:** `requirements.txt` and `requirements-dev.txt` use `==`; `.python-version` is 3.12; `packages.txt` (`libgomp1`) is for Linux/Streamlit Cloud. The service warns at startup if scikit-learn or LightGBM differ from the saved model; `/health` shows `environment_ok` and `version_mismatches`.
+> - `tests/test_artifacts.py`: the manifest matches the files; one `model_version` across metrics, priority and manifest (so train → priority ran in order); versions and pins match the saved model; the allow-list in code equals `.gitignore`; local-only files are ignored; the budget holds.
+> - `make verify` (`scripts/verify_pipeline.py`) reruns train + priority in a temp folder. Result: the model, the cohorts and the metrics are reproduced exactly.
+> - Committed artifacts total 1.4 MB.
+
 Save to `artifacts/`:
 - `model_a_africa.joblib`: the whole `Pipeline`
 - `metrics.json`

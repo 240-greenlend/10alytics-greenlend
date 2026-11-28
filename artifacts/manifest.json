@@ -39,9 +39,9 @@
   },
   "models": {
     "africa": {
-      "model_version": "africa-2026-11-28-cfc1151",
-      "trained_at": "2026-11-28T13:02:32+00:00",
-      "git_commit": "cfc1151",
+      "model_version": "africa-2026-11-29-9339330",
+      "trained_at": "2026-11-28T15:31:56+00:00",
+      "git_commit": "9339330",
       "trained_on": [
         "dataset/Financial_Inclusion_in_Africa_Train.csv"
       ],
@@ -61,5 +61,29 @@
         "metrics.json"
       ]
     }
-  }
+  },
+  "artifacts": {
+    "metrics.json": {
+      "sha256": "ca0d712d2ef1d3c3df5ede255df454b8acb6e1edb471cd12191a24fd70b8577a",
+      "bytes": 20976
+    },
+    "model_a_africa.joblib": {
+      "sha256": "e4847d1209b69e927aa6bed215370d416de7822c8985bc324f901e4fc7958bb1",
+      "bytes": 1408550
+    },
+    "priority_cohorts.parquet": {
+      "sha256": "441fa1986fe3e4ffdc19b73df17ec990a4eba672ce0d777e438a38a5cc954a32",
+      "bytes": 13678
+    }
+  },
+  "environment": {
+    "python": "3.12.15",
+    "scikit-learn": "1.9.1",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "shap": "0.54.1",
+    "joblib": "1.6.0"
+  },
+  "finalized_at": "2026-11-28T15:33:15+00:00"
 }

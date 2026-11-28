@@ -6,13 +6,13 @@ answer. The contract is docs/api_contract.md; keep the two in sync.
 
 What is real today and what is a stub (see `health()["stubs"]`):
 - score()    REAL: model_a_africa.joblib + bankable_bar from metrics.json
-- explain()  STUB until Step 7: real score + product rule, placeholder reasons
+- explain()  REAL: SHAP top-3 reasons + template text + product rule (Step 7)
 - cohorts()  REAL from artifacts/priority_cohorts.parquet (Step 6); falls back to
              3 stub rows only if that file is missing
 - presets()  REAL: hand-made profiles from presets.py
 - health()   REAL
 
-When Step 6/7 land, only the bodies change. Signatures and return shapes stay.
+Signatures and return shapes are fixed by the contract; only bodies change.
 
 Every value returned is a plain Python type (no numpy scalars, no NaN), so
 FastAPI and json.dumps can serialise it with or without a response_model.
@@ -27,6 +27,7 @@ import json
 import math
 import numbers
 import os
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -34,8 +35,8 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from greenlend import schemas
-from greenlend.explain import suggest_product
+from greenlend import artifacts, schemas
+from greenlend.explain import Explainer, explain_rows, suggest_product
 from greenlend.presets import PRESETS
 
 DEFAULT_ARTIFACT_DIR = Path(__file__).resolve().parents[2] / "artifacts"
@@ -191,7 +192,22 @@ class GreenLendService:
         self.bankable_bar_source: str = self.metrics.get("bankable_bar_source", "unknown")
         self.model_versions = {"africa": self.metrics["model_version"]}
 
-        self.stubs: list[str] = ["explain"]  # Step 7 removes this
+        # SHAP explainer rebuilt from the saved model at startup (no explainer file committed).
+        self.explainers = {name: Explainer(pipe) for name, pipe in self.models.items()}
+
+        self.stubs: list[str] = []
+
+        # The model is a pickle: it must run on the scikit-learn / LightGBM versions it was
+        # saved with (requirements.txt pins them). Warn instead of crashing, so a demo
+        # still starts; /health shows the mismatch.
+        manifest_path = self.artifact_dir / artifacts.MANIFEST
+        recorded = (json.loads(manifest_path.read_text()).get("environment", {})
+                    if manifest_path.exists() else {})
+        self.version_mismatches = artifacts.version_mismatches(recorded) if recorded else {}
+        strict = {k: v for k, v in self.version_mismatches.items() if k in artifacts.STRICT_PACKAGES}
+        if strict:
+            warnings.warn(f"model was saved with different library versions {strict}; "
+                          "install the pinned requirements.txt", RuntimeWarning, stacklevel=2)
         if cohort_path.exists():
             self._cohorts = load_cohorts(cohort_path)
         else:
@@ -236,16 +252,9 @@ class GreenLendService:
     def explain(self, profile: dict[str, Any], model: str = "africa") -> dict[str, Any]:
         result = self.score(profile, model)
         clean = validate_profile(profile)
-        product = suggest_product(clean)
-        # STUB (Step 7): replace with SHAP top-3 positives / negatives.
-        positives = [{"feature": "cellphone_access", "value": clean["cellphone_access"],
-                      "phrase": "[placeholder: SHAP reason, Step 7]", "impact": 0.0}]
-        negatives = [{"feature": "education_level", "value": clean["education_level"],
-                      "phrase": "[placeholder: SHAP barrier, Step 7]", "impact": 0.0}]
-        text = (f"[Placeholder explanation until Step 7] Inclusion score "
-                f"{result['inclusion_score'] * 100:.0f}/100. Suggested product: {product}.")
-        return {**result, "positives": positives, "negatives": negatives, "text": text,
-                "suggested_product": product, "source": "stub"}
+        detail = explain_rows(self.explainers[model], pd.DataFrame([clean]), [result["inclusion_score"]],
+                              [result["bankable_bar"]], self.bar_policy)[0]
+        return to_builtin({**result, **detail, "source": "template"})
 
     def cohorts(self, country: str | None = None, location: str | None = None,
                 phone: str | None = None, job: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
@@ -271,6 +280,9 @@ class GreenLendService:
             "bar_policy": self.bar_policy,
             "bankable_bar_source": self.bankable_bar_source,
             "stubs": list(self.stubs),
+            "environment_ok": not any(k in artifacts.STRICT_PACKAGES for k in self.version_mismatches),
+            "version_mismatches": {k: {"saved_with": a, "running": b}
+                                   for k, (a, b) in self.version_mismatches.items()},
         }
 
 

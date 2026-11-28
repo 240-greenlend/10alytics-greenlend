@@ -2,7 +2,7 @@
 
 **Owner:** Hà (service) · **Consumers:** Ramsey (API Step 9, UI Step 10) · **Status:** v1, 2026-11-28
 
-This file is the agreement between the model side and the API/UI side. Build against it now: `service.py` already returns these shapes. Some fields are stubs until Steps 6 and 7 land. When they do, only the **values** change, never the keys.
+This file is the agreement between the model side and the API/UI side. Build against it now: `service.py` already returns these shapes. Since Step 7 nothing is stubbed (`health()["stubs"] == []`). If a method is ever stubbed again, only the **values** change, never the keys.
 
 - Code: [`src/greenlend/service.py`](../src/greenlend/service.py)
 - Contract tests: [`tests/test_service.py`](../tests/test_service.py). If you need a shape change, change this file, the test and the service together, and tell the other side.
@@ -15,7 +15,7 @@ This file is the agreement between the model side and the API/UI side. Build aga
 | Method | Status | Becomes real in |
 |---|---|---|
 | `score()` | ✅ **Real**: trained model + `bankable_bar` from `metrics.json` | (done) |
-| `explain()` | 🟡 **Stub**: real score and real `suggested_product`; `positives`, `negatives` and `text` are placeholders; `source: "stub"` | Step 7 (Hà, 28/11 14:00 UTC) |
+| `explain()` | ✅ **Real**: SHAP top-3 reasons from the deployed model + template text + product rule; `source: "template"` | (done, Step 7) |
 | `cohorts()` | ✅ **Real**: 81 cohorts from `artifacts/priority_cohorts.parquet` (built by `make priority`). Falls back to 3 stub rows (`data_source: "stub_example"`) only if the file is missing | (done, Step 6) |
 | `presets()` | ✅ **Real**: 5 hand-made profiles in [`presets.py`](../src/greenlend/presets.py) | (done) |
 | `health()` | ✅ **Real**; `stubs` lists what is still stubbed | (done) |
@@ -108,22 +108,28 @@ Example (preset "Wanjiru, 34, Nairobi trader"):
 
 ### 4.2 `explain(profile, model="africa")` → `POST /explain`
 All the `score` keys, plus:
+Real output for preset "Wanjiru" (Kenya):
 ```json
 {
-  "positives": [{"feature": "cellphone_access", "value": "Yes", "phrase": "has access to a mobile phone", "impact": 0.42}],
-  "negatives": [{"feature": "education_level", "value": "Secondary education", "phrase": "...", "impact": -0.18}],
-  "text": "Prioritised because the person ... Main barriers: ... Suggested product: Micro-loan (via mobile money).",
+  "positives": [
+    {"feature": "education_level", "value": "Secondary education", "phrase": "has secondary education", "impact": 0.795},
+    {"feature": "cellphone_access", "value": "Yes", "phrase": "has access to a mobile phone", "impact": 0.6344},
+    {"feature": "job_type", "value": "Self employed", "phrase": "is self-employed", "impact": 0.3784}
+  ],
+  "negatives": [],
+  "text": "Inclusion score 89/100, at or above the bankable bar for Kenya (82). Signals that raise the score: the person has secondary education, has access to a mobile phone and is self-employed. No strong barriers. Suggested first product: Micro-loan (via mobile money).",
   "suggested_product": "Micro-loan (via mobile money)",
   "source": "template"
 }
 ```
+A profile with barriers, e.g. preset "Daniel" (Rwanda): *"Inclusion score 25/100, below the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, is the head of the household and is married or living with a partner. Main barriers: the person is informally employed, has primary education and lives in a rural area. Suggested first product: Mobile-money wallet / savings."*
 | Key | Meaning |
 |---|---|
-| `positives` / `negatives` | Up to 3 each, strongest first. `impact` = summed SHAP value (log-odds units): positive pushes the score up, negative pushes it down. |
+| `positives` / `negatives` | 0–3 each, strongest first; either list can be empty. `impact` = summed SHAP value of that feature (log-odds units): positive pushes the score up, negative pushes it down. Values with \|impact\| < 0.05 are left out as noise. |
 | `phrase` | Human words for the reason. The UI shows these as two columns. |
-| `text` | One paragraph for the score card; editable via Accept / **Edit** / Reject. |
+| `text` | One paragraph for the score card; editable via Accept / **Edit** / Reject. Format: score and bar (0–100) → "Signals that raise the score: …" → "Main barriers: …" (or "No strong barriers.") → "Suggested first product: …". Never says "probability", "%" or "because". |
 | `suggested_product` | Already real. One of `explain.PRODUCTS`: `Basic bank account + salary account`, `Agri input loan (via mobile money)`, `Agri input loan`, `Micro-loan (via mobile money)`, `Micro-loan`, `Mobile-money wallet / savings`, `Group savings (chama) onboarding`. Rule in §4.2.1. |
-| `source` | `"template"` (Step 7), `"llm"` (Step 17, shown with an "AI-written" label) or `"stub"` (today). |
+| `source` | `"template"` (now) or `"llm"` (Step 17, shown with an "AI-written" label). |
 
 #### 4.2.1 Product rule (`explain.suggest_product`, ordered, first match wins)
 **Job is checked before phone.**
@@ -134,7 +140,9 @@ All the `score` keys, plus:
 
 Persona tests: [`tests/test_explain.py`](../tests/test_explain.py) (Esther the salaried nurse → salary account; farmer with phone → agri input loan via mobile money; remittance-dependent with phone → wallet; no income, no phone → group savings).
 
-Tanzania note: `location_type` is never used as a reason for TZ profiles (inverted flag, EDA §3b).
+Never listed as reasons (their effect still counts in the score):
+- `country`: market context, not a trait of the person; the bar is already per country.
+- `location_type` for Tanzania profiles: the urban/rural flag looks inverted (EDA §3b).
 
 ### 4.3 `cohorts(country, location, phone, job, limit=50)` → `GET /cohorts?country=&location=&phone=&job=&limit=50`
 Query names map to service arguments: `location` → `location_type`, `phone` → `cellphone_access`, `job` → `job_type`. Omitted filters mean "all". The result is sorted by estimated reachable people (`share_look_bankable × n_unbanked`, highest first).
@@ -172,10 +180,12 @@ Query names map to service arguments: `location` → `location_type`, `phone` �
  "bankable_bar": 0.7539,
  "bankable_bar_by_country": {"Kenya": 0.8237, "Rwanda": 0.6035, "Tanzania": 0.7557, "Uganda": 0.6809},
  "bar_policy": "per_country", "bankable_bar_source": "oof_5fold",
- "stubs": ["explain"]}
+ "stubs": [],
+ "environment_ok": true, "version_mismatches": {}}
 ```
 
 - `artifact_hash` covers **every file that changes an answer**: model, `metrics.json` (holds `bankable_bar`) and the cohort file. If any of them changes, the hash changes, so the UI can detect "data updated" even when the model is the same.
+- `environment_ok` is false if the running scikit-learn or LightGBM differ from the versions the model was saved with (`manifest.json → environment`). Install the pinned `requirements.txt`. `version_mismatches` lists `{package: {saved_with, running}}`.
 - `bankable_bar` in `/health` is the overall median (reference). With `bar_policy: "per_country"` the segment uses `bankable_bar_by_country[country]`, which is also what `/score` returns as `bankable_bar`.
 - `bankable_bar_source` says where the bar came from (`oof_5fold` = median out-of-fold score of account holders). The bar and the deployed model come from the same training run; `metrics.json → bankable_bar_check` records that the deployed model flags about X% of the unbanked (reference run: 6.0% vs 7.0%, tolerance 3 pts).
 

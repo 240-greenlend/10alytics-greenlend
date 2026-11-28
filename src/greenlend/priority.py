@@ -9,7 +9,7 @@ What it does
 3. Flags the unbanked who "look bankable": bank_account == 0 and oof >= their country's bar.
 4. X% = flagged / unbanked, overall and per country.
 5. Local only (gitignored): artifacts/priority_list.parquet, one row per person,
-   score + explanation text + product, NO raw features.
+   score + SHAP explanation text (Step 7, deployed model) + product, NO raw features.
 6. Committed: artifacts/priority_cohorts.parquet, unbanked grouped by
    country × location_type × cellphone_access × job_type, cohorts < 20 suppressed,
    passes data_policy.check_table().
@@ -28,12 +28,13 @@ import time
 from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
 import pandas as pd
 
-from greenlend import schemas
+from greenlend import artifacts, schemas
 from greenlend.data_policy import MIN_COHORT_SIZE, check_table
-from greenlend.explain import suggest_product
+from greenlend.explain import Explainer, explain_rows, suggest_product
 from greenlend.train_a import DEFAULT_DATA, DEFAULT_OUT, FEATURES, Config, build_models, cross_validate, row_bars
 
 ZINDI_SOURCE = "zindi_financial_inclusion_africa"
@@ -78,13 +79,6 @@ def cohort_id(keys: dict[str, str]) -> str:
     return "-".join(p.replace("/", "_").replace(" ", "_") for p in parts)
 
 
-def explanation_text(score: float, segment: str, product: str) -> str:
-    """Short text for the local list. Step 7 replaces this with SHAP reasons."""
-    label = {SEGMENT_BANKED: "already banked", SEGMENT_HIGH: "looks bankable, not yet banked",
-             SEGMENT_LOW: "below the bankable bar"}[segment]
-    return f"Inclusion score {score * 100:.0f}/100 ({label}). Suggested product: {product}."
-
-
 def suppression(unbanked: pd.DataFrame, keys: list[str]) -> dict[str, Any]:
     sizes = unbanked.groupby(keys, observed=True).size()
     small = sizes[sizes < MIN_COHORT_SIZE]
@@ -127,8 +121,13 @@ def build_cohorts(df: pd.DataFrame, oof: np.ndarray, bar: float | np.ndarray) ->
         .drop(columns="_reach").reset_index(drop=True)
 
 
-def build_priority_list(df: pd.DataFrame, oof: np.ndarray, bar: float | np.ndarray) -> pd.DataFrame:
-    """One row per person, no raw features. LOCAL ONLY (gitignored, never deployed)."""
+def build_priority_list(df: pd.DataFrame, oof: np.ndarray, bar: float | np.ndarray,
+                        explainer: Explainer | None = None, bar_policy: str = "per_country") -> pd.DataFrame:
+    """One row per person, no raw features. LOCAL ONLY (gitignored, never deployed).
+
+    explanation_text is precomputed (Step 7.8): SHAP reasons from the deployed model
+    `explainer`, applied to the person's OOF score. Without an explainer, a short
+    score-only sentence is used (tests, or before Step 7)."""
     bar = np.broadcast_to(np.asarray(bar, dtype=float), oof.shape)
     y = df[schemas.TARGET].to_numpy()
     segment = np.where(y == 1, SEGMENT_BANKED, np.where(oof >= bar, SEGMENT_HIGH, SEGMENT_LOW))
@@ -143,8 +142,14 @@ def build_priority_list(df: pd.DataFrame, oof: np.ndarray, bar: float | np.ndarr
         "segment": segment,
         "suggested_product": products,
     })
-    out["explanation_text"] = [explanation_text(s, g, p) for s, g, p in
-                               zip(out["inclusion_score"], out["segment"], out["suggested_product"])]
+    if explainer is not None:
+        texts = [d["text"] for d in explain_rows(explainer, df[FEATURES].reset_index(drop=True),
+                                                 out["inclusion_score"].to_numpy(), bar, bar_policy)]
+    else:
+        texts = [f"Inclusion score {s * 100:.0f}/100. Suggested first product: {p}."
+                 for s, p in zip(out["inclusion_score"], out["suggested_product"])]
+    out["explanation_text"] = [("Already has an account. " if acc == 1 else "") + t
+                               for acc, t in zip(y, texts)]
     return out[LIST_COLUMNS].sort_values(["country", "inclusion_score"], ascending=[True, False]) \
         .reset_index(drop=True)
 
@@ -208,7 +213,8 @@ def run(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, verbose: bo
         log("Sensitivity (OOF X%): " + " · ".join(f"{n} {v['x_pct']:.1%}" for n, v in sensitivity.items()))
 
     # 5. Local per-person list (gitignored)
-    plist = build_priority_list(df, oof, bar)
+    explainer = Explainer(joblib.load(out_dir / "model_a_africa.joblib"))
+    plist = build_priority_list(df, oof, bar, explainer, policy)
     plist.to_parquet(out_dir / "priority_list.parquet", index=False)
 
     # 6. Deployed cohorts
@@ -246,6 +252,7 @@ def run(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, verbose: bo
         "people_in_cohorts": int(cohorts["n_unbanked"].sum()),
     }
     metrics_path.write_text(json.dumps(metrics, indent=2, allow_nan=False) + "\n")
+    artifacts.finalize(out_dir, verbose=verbose)  # 8. hashes must be taken after the last write
     log(f"Saved priority_cohorts.parquet ({len(cohorts)} rows, committed), priority_list.parquet "
         f"({len(plist):,} rows, LOCAL ONLY), metrics.json 'priority' · {time.time() - t0:.0f}s")
     return metrics["priority"]

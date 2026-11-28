@@ -1,5 +1,5 @@
 {
-  "model_version": "africa-2026-11-28-cfc1151",
+  "model_version": "africa-2026-11-29-9339330",
   "score_type": "inclusion_score_uncalibrated",
   "winner": "lgbm",
   "base_rate": 0.14079238224791701,
@@ -612,7 +612,7 @@
     "recall_at_10": 0.4214501510574018
   },
   "priority": {
-    "model_version": "africa-2026-11-28-cfc1151",
+    "model_version": "africa-2026-11-29-9339330",
     "oof": {
       "model": "lgbm",
       "n_splits": 5,

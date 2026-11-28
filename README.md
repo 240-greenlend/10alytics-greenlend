@@ -9,9 +9,9 @@ An AI copilot for loan officers in emerging markets. It finds people who are und
 ## Setup
 
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate   # any Python ≥ 3.11
-brew install libomp                                     # macOS only, needed by LightGBM
-pip install -r requirements.txt && pip install -e .
+python3.12 -m venv .venv && source .venv/bin/activate   # Python 3.12 (.python-version)
+brew install libomp                                     # macOS only, needed by LightGBM (Linux: libgomp1, packages.txt)
+pip install -r requirements.txt && pip install -e .     # versions are pinned: the model is a pickle
 ```
 
 ## Get the data
@@ -47,7 +47,7 @@ Rules: no raw or row-level data in git, an explicit allow-list for `artifacts/` 
 | `dataset/` | ❌ | Raw downloads | — |
 | `data/processed/` | ❌ | Cleaned row-level tables; rebuild with `make etl` | — |
 | `artifacts/model_a_*.joblib` | ✅ | Trained model pipelines (no training rows; SHAP explainer rebuilt at startup) | Zindi / Findex microdata |
-| `artifacts/*.json` | ✅ | `manifest.json` (data hashes, model versions), `metrics.json` | — |
+| `artifacts/*.json` | ✅ | `manifest.json` (raw-data hashes, model versions, sha256 of every artifact, library versions), `metrics.json` | — |
 | `artifacts/priority_cohorts.parquet` | ✅ | Unbanked cohorts (country × location × phone × job), n ≥ 20 | `zindi_financial_inclusion_africa` → Zindi |
 | `artifacts/country_clusters.parquet` | ✅ | Country-level clusters | `worldbank_findex_2025_country` + `imf_fas` → Findex country-level, IMF FAS |
 | `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green | `es_aggregates` → Enterprise Surveys (pending) |
@@ -59,6 +59,10 @@ Rules: no raw or row-level data in git, an explicit allow-list for `artifacts/` 
 ```bash
 make check-data   # verify downloads
 make etl          # dataset/ → data/processed/
-make pipeline     # ETL + training → artifacts/
-make test
+make pipeline     # ETL + train + priority → artifacts/ (always in this order)
+make verify       # rerun train + priority in a temp folder; must reproduce artifacts/ exactly
+make test         # includes tests/test_artifacts.py: hashes, versions, allow-list, budget
+```
+
+**Changing a library version:** the model is a pickle, so `scikit-learn` and `LightGBM` must match the versions in `manifest.json → environment`. To upgrade, edit the pins in `requirements.txt`, then run `make pipeline` and commit both together.
 ```
