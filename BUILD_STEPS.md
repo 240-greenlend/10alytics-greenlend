@@ -12,6 +12,11 @@ The steps follow the order of [PLAN.md](PLAN.md): **Must → Should → Nice**. 
 
 > ⏱ **Cut-rule checkpoint after Step 11.** If it isn't done by ~70% of build time, skip to Step 18.
 
+### Three rules that apply to every step
+1. **One operating point: `bankable_bar`.** It is defined in Step 5 and used everywhere: segment, priority list, fairness, X%. The F1-optimal threshold is reported for reference only.
+2. **The model output is an "Inclusion score", not a probability.** `scale_pos_weight` and `class_weight="balanced"` push scores upward, so 0.7 does not mean a 70% chance. Name it `inclusion_score` in code, the API and the UI, show it on a 0–100 scale, and say it is for ranking. (Optional upgrade in Step 5: drop reweighting and calibrate.)
+3. **The UI still works if the API is asleep.** Scoring logic lives in `greenlend.service`. The API is a thin wrapper around it, and the UI falls back to calling it in-process (Step 10).
+
 ---
 
 ## Phase 0 · Setup
@@ -164,23 +169,35 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
    - `roc_auc_score`
    - **recall@10%**: sort by score, take the top 10%, and compute the share of all positives captured
 3. Refit the winner on the full 80% and evaluate once on the hold-out.
-4. **Threshold:** choose the one that maximises F1 on the CV predictions; save it.
-5. **Fairness:** on the hold-out, at that threshold, compute recall, precision and positive rate by `gender_of_respondent`, `location_type`, and gender × location. Flag any recall gap above 10 points.
-6. Write `artifacts/metrics.json`:
+4. **Operating point: `bankable_bar`.** Get out-of-fold scores on the 80% with `cross_val_predict(..., method="predict_proba")[:, 1]`. Then `bankable_bar = median(oof[y == 1])`, meaning "scores at least as high as a typical account holder". Save it. **This is the only threshold the product uses** (Steps 6, 9, 10). Also report the F1-optimal threshold under `reference_only`, but don't use it anywhere.
+5. **Fairness at `bankable_bar`:** on the hold-out, flag people with `score >= bankable_bar`. By `gender_of_respondent`, `location_type`, and gender × location, report:
+   - flag rate (share flagged)
+   - recall (share of account holders flagged)
+   - precision
+   - for the unbanked only: share flagged as "underserved but likely", which is X% per group
+
+   Flag any recall gap above 10 points. These are the numbers the product actually produces.
+6. **Score semantics.** With reweighting, the output is an **inclusion score for ranking**, not a probability. Name it `inclusion_score` everywhere. Add a calibration check to `metrics.json`: mean score vs the actual account rate in 10 score bins, so the gap is documented.
+   - *Optional upgrade (only if time allows):* drop `scale_pos_weight` / `class_weight`, wrap the model in `CalibratedClassifierCV(method="isotonic", cv=5)`, and check that PR-AUC barely changes (it's a ranking metric). Only then may the UI say "estimated probability".
+7. Write `artifacts/metrics.json`:
 ```json
 {"model_version": "africa-2026-11-29-01",
+ "score_type": "inclusion_score_uncalibrated",
  "logreg": {"pr_auc": 0.0, "roc_auc": 0.0, "recall_at_10": 0.0},
  "lgbm":   {"pr_auc": 0.0, "roc_auc": 0.0, "recall_at_10": 0.0},
- "holdout": {...}, "threshold": 0.0, "base_rate": 0.141,
- "fairness": {"gender": {...}, "location": {...}}}
+ "holdout": {...}, "base_rate": 0.141,
+ "bankable_bar": 0.0,
+ "reference_only": {"f1_threshold": 0.0},
+ "fairness_at_bankable_bar": {"gender": {...}, "location": {...}, "gender_x_location": {...}},
+ "calibration_bins": [{"bin": 1, "mean_score": 0.0, "account_rate": 0.0}]}
 ```
 
-✅ **Done when:** LightGBM beats LogReg on PR-AUC (or you can explain why not), and `metrics.json` exists.
+✅ **Done when:** LightGBM beats LogReg on PR-AUC (or you can explain why not), `bankable_bar` is saved, and the fairness table is computed at `bankable_bar`.
 
 ### Step 6 — Out-of-fold scores + priority list (in `train_a.py`)
 1. Run `cross_val_predict(lgbm, X_all, y_all, cv=5, method="predict_proba")[:, 1]` over **all of Train**. Every person then gets a score from a model that never saw them.
-2. `bankable_bar = median(oof[y == 1])`
-3. Priority list: `y == 0` and `oof >= bankable_bar`, sorted by score within each country.
+2. **Reuse `bankable_bar` from Step 5.** Don't recompute it here, so the list, the fairness table and the API all use the same bar.
+3. Priority list: `y == 0` and `oof >= bankable_bar`, sorted by `inclusion_score` within each country.
 4. **X% = len(priority) / len(y == 0)** → this is the "share of the unbanked who look bankable" statistic. Also compute it per country.
 5. Save `artifacts/priority_list.parquet` with `profile_id`, `country`, `gender`, `location`, `score`, and the raw features (needed for explanations).
 
@@ -219,28 +236,42 @@ Save to `artifacts/`:
 ```json
 {"model_version": "africa-2026-11-29-01", "trained_at": "...",
  "data": {"Financial_Inclusion_in_Africa_Train.csv": "<sha256>"},
- "threshold": 0.0, "bankable_bar": 0.0, "artifacts": ["model_a_africa.joblib", "..."]}
+ "score_type": "inclusion_score_uncalibrated", "bankable_bar": 0.0, "artifacts": ["model_a_africa.joblib", "..."]}
 ```
 Commit `artifacts/`. Check that the total size is under ~50 MB.
 
 ✅ **Done when:** `make pipeline` from a clean checkout recreates every artifact.
 
-### Step 9 — FastAPI (`src/greenlend/api.py`)
+### Step 9 — Service layer + FastAPI (`src/greenlend/service.py`, `api.py`)
+**9a. `service.py`: all the logic, no web code.** Both the API and the UI (in fallback mode) import it, so they always give the same answer.
+```python
+class GreenLendService:
+    def __init__(self, artifact_dir="artifacts"): ...      # load model, manifest, priority list once
+    def score(self, profile: dict) -> dict: ...             # {inclusion_score, segment, model_version, data_source}
+    def explain(self, profile: dict) -> dict: ...           # score fields + Step 7 explanation
+    def priority(self, country=None, gender=None, location=None, limit=50) -> list[dict]: ...
+    def health(self) -> dict: ...
+
+@functools.lru_cache
+def get_service() -> GreenLendService: ...
+```
+- `inclusion_score` is returned on a 0–1 scale (the UI shows ×100). The segment is `"underserved_likely"` if `inclusion_score >= bankable_bar`, `"low"` otherwise. `"banked_like"` only applies to the priority list, where account status is known.
+
+**9b. `api.py`: a thin wrapper.**
 1. Pydantic `ProfileIn`: one `Literal[...]` field per category list from `schemas.py`, plus `age_of_respondent: int = Field(ge=16, le=100)`, `household_size: int = Field(ge=1, le=30)`, and `model: Literal["africa", "global"] = "africa"`. Gender is not a field.
-2. Load the model, manifest and priority list **once** at startup (lifespan handler).
-3. Endpoints, as in PLAN.md §5:
+2. At startup (lifespan handler), call `get_service()`.
+3. Each endpoint (PLAN.md §5) validates input and then calls one service method:
    - `GET /health` → `{status, model_versions, artifact_hash}`
-   - `POST /score` → `{probability, segment, model_version, data_source}`
-     - segment: `"underserved_likely"` if p ≥ bankable_bar, `"low"` otherwise
-     - `"banked_like"` only applies to the priority list, where account status is known
-   - `POST /explain` → the score fields plus the explanation from Step 7, with `source: "template"`
+   - `POST /score` → `{inclusion_score, score_type: "ranking_score", segment, model_version, data_source}`
+   - `POST /explain` → the score fields plus the explanation, with `source: "template"`
    - `GET /priority?country=&gender=&location=&limit=50`
    - `POST /decisions` → append to SQLite `artifacts/decisions.sqlite` (gitignored)
 4. Add CORS middleware (allow all origins; fine for the demo).
 
 `tests/test_api.py` with `fastapi.testclient.TestClient`:
 - `/health` returns 200
-- a valid profile returns 200 and 0 ≤ p ≤ 1
+- a valid profile returns 200 and 0 ≤ `inclusion_score` ≤ 1
+- `service.score(p)` equals the `/score` response for the same profile (API and fallback agree)
 - `job_type: "Astronaut"` returns 422
 - a request that includes gender is ignored or rejected (pick one behaviour and test it)
 - `/priority?country=Kenya` returns only Kenya rows
@@ -249,18 +280,37 @@ Commit `artifacts/`. Check that the total size is under ~50 MB.
 
 ### Step 10 — Streamlit UI, pages 1–2 (`app/`) 🔀 (can start against a mocked API after Step 9.1)
 - `app/Home.py`: title, one-line pitch, Amina persona card, links to the pages, and a footer with `model_version` from `/health`.
-- `app/api_client.py`: read `API_URL` from `st.secrets` or the environment; wrap calls with a 30 s timeout. On failure, show `st.error("API offline — try again in 30s")`. Never fail silently.
+- `app/api_client.py`: **API first, in-process fallback.** Render's free tier sleeps, and the first request after a nap can take longer than any sensible timeout, so the UI must never wait on it.
+```python
+from greenlend.service import get_service
+
+def call(method: str, **kwargs) -> tuple[dict, str]:
+    """Return (result, mode) where mode is "api" or "local"."""
+    if API_URL and not st.session_state.get("api_down"):
+        try:
+            r = requests.request(..., timeout=(3, 8))   # connect 3 s, read 8 s
+            r.raise_for_status()
+            return r.json(), "api"
+        except requests.RequestException:
+            st.session_state["api_down"] = True        # stop retrying for this session
+    return getattr(get_service(), method)(**kwargs), "local"
+```
+  - On app start, send a background `GET /health` (a thread, don't wait for it) to wake Render. A "Retry API" button in the sidebar clears `api_down`.
+  - Show the mode in the footer: "Served by API" or "Local mode (API asleep)". Never fail silently, never block.
+  - In local mode, decisions are saved only to `st.session_state` and the CSV download.
+  - Validate inputs with the same Pydantic `ProfileIn` before calling the service, so local mode rejects bad input just like the API.
 - `pages/1_Score_a_Profile.py`:
-  - form with select boxes from `schemas.py` → POST `/explain`
-  - result: probability gauge or metric, segment badge, positive and negative reasons as two columns, suggested product
+  - form with select boxes from `schemas.py` → `call("explain", ...)`
+  - result: **"Inclusion score: 72 / 100"** with the caption *"Ranking score: higher = more like current account holders. Not a probability."* Then a segment badge, positive and negative reasons as two columns, and the suggested product
+  - avoid a probability gauge or any "%" next to the score (unless the calibrated upgrade in Step 5 was done)
   - **Accept / Edit / Reject** buttons. Edit opens a `st.text_area` prefilled with the text. Each button POSTs `/decisions` and also appends to `st.session_state.decisions`, offered via `st.download_button` as CSV.
 - `pages/2_Priority_Portfolio.py`:
   - filters for country, gender, location → GET `/priority`
   - headline metric: **"X% of the unbanked in this sample look bankable"**
   - ranked table; clicking a row shows its explanation
-  - expander with the fairness table from `metrics.json`
+  - expander with the fairness table from `metrics.json` (computed at `bankable_bar`)
 
-✅ **Done when:** the full demo story (score → Accept → priority list) works locally against the local API.
+✅ **Done when:** the full demo story (score → Accept → priority list) works against the local API **and** with the API stopped (local mode).
 
 ### Step 11 — Deploy ⛳ (must-have checkpoint)
 **API on Render**
@@ -284,8 +334,11 @@ services:
 1. Create a new app from the repo with main file `app/Home.py`.
 2. Under Secrets, add `API_URL = "https://<name>.onrender.com"`.
 3. Streamlit Cloud installs from `requirements.txt`. Make sure `greenlend` can be imported, either with `-e .` as the last line of `requirements.txt` or by adding `src` to `sys.path` in `Home.py`.
+4. The local fallback runs LightGBM inside Streamlit Cloud, which is Linux. Add a `packages.txt` with `libgomp1` (the OpenMP runtime) at the repo root. `artifacts/` must be committed so the UI can load the model without the API.
 
-**Verify:** open the UI on a phone over mobile data (not office Wi-Fi), score a profile and click Accept.
+**Verify:**
+- Open the UI on a phone over mobile data (not office Wi-Fi), score a profile and click Accept.
+- Suspend the Render service (or set a wrong `API_URL`), reload, and check that scoring still works with the "Local mode" footer.
 
 ✅ **Done when:** both public URLs are in the README and the phone test passes. **The must-have is done.**
 
@@ -392,7 +445,8 @@ services:
 - intended use: decision support only, a human decides
 - data: Zindi 2016–18, 4 countries; Findex 2024; ES source
 - metrics: PR-AUC, ROC-AUC and recall@10% against the 14.1% base rate (CV + hold-out)
-- fairness table
+- operating point `bankable_bar` and how it's defined; fairness table at that point
+- score semantics: an uncalibrated ranking score, plus the calibration-bin table (or the calibration method, if the Step 5 upgrade was done)
 - limits: predicts account ownership, not creditworthiness; time gap; Green Score is a proxy; synthetic data labelling
 - the Green Score formula and its sensitivity results
 
