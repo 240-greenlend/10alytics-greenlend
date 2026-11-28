@@ -7,7 +7,8 @@ answer. The contract is docs/api_contract.md; keep the two in sync.
 What is real today and what is a stub (see `health()["stubs"]`):
 - score()    REAL: model_a_africa.joblib + bankable_bar from metrics.json
 - explain()  STUB until Step 7: real score + product rule, placeholder reasons
-- cohorts()  STUB until Step 6: example rows if priority_cohorts.parquet is missing
+- cohorts()  REAL from artifacts/priority_cohorts.parquet (Step 6); falls back to
+             3 stub rows only if that file is missing
 - presets()  REAL: hand-made profiles from presets.py
 - health()   REAL
 
@@ -182,7 +183,11 @@ class GreenLendService:
         self.metrics = json.loads(metrics_path.read_text())
         # bankable_bar must come from the same training run as the deployed model;
         # train_a.py records where it came from and checks it (bankable_bar_check).
-        self.bankable_bar: float = float(self.metrics["bankable_bar"])
+        # bar_policy "per_country" (default since 2026-11-28): each country has its own bar.
+        self.bar_policy: str = self.metrics.get("bar_policy", "global")
+        self.bankable_bar: float = float(self.metrics["bankable_bar"])  # overall (reference if per_country)
+        self.bankable_bar_by_country: dict[str, float] = {
+            c: float(v) for c, v in self.metrics.get("bankable_bar_by_country", {}).items()}
         self.bankable_bar_source: str = self.metrics.get("bankable_bar_source", "unknown")
         self.model_versions = {"africa": self.metrics["model_version"]}
 
@@ -200,6 +205,12 @@ class GreenLendService:
         self.artifact_hash = hashlib.sha256(combined.encode()).hexdigest()
 
     # -- helpers --------------------------------------------------------------
+    def bar_for(self, country: str) -> float:
+        """The operating bar for this person: their country's bar, or the overall bar."""
+        if self.bar_policy == "per_country":
+            return self.bankable_bar_by_country.get(country, self.bankable_bar)
+        return self.bankable_bar
+
     def _model(self, model: str):
         if model not in self.models:
             raise UnknownModelError(f"model {model!r} is not available; available: {sorted(self.models)}")
@@ -210,11 +221,13 @@ class GreenLendService:
         pipe = self._model(model)
         clean = validate_profile(profile)
         s = float(pipe.predict_proba(pd.DataFrame([clean])[schemas.MODEL_FEATURES])[0, 1])
+        bar = self.bar_for(clean["country"])
         return {
             "inclusion_score": round(s, 4),
             "score_type": "ranking_score",
-            "segment": SEGMENT_HIGH if s >= self.bankable_bar else SEGMENT_LOW,
-            "bankable_bar": round(self.bankable_bar, 4),
+            "segment": SEGMENT_HIGH if s >= bar else SEGMENT_LOW,
+            "bankable_bar": round(bar, 4),
+            "bar_policy": self.bar_policy,
             "model": model,
             "model_version": self.model_versions[model],
             "data_source": ZINDI_SOURCE,
@@ -254,6 +267,8 @@ class GreenLendService:
             "artifact_hash": self.artifact_hash,
             "artifacts": dict(self.artifact_hashes),
             "bankable_bar": round(self.bankable_bar, 4),
+            "bankable_bar_by_country": {c: round(v, 4) for c, v in self.bankable_bar_by_country.items()},
+            "bar_policy": self.bar_policy,
             "bankable_bar_source": self.bankable_bar_source,
             "stubs": list(self.stubs),
         }

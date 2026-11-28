@@ -16,8 +16,10 @@ For the presenter and anyone answering judges' questions. Each limit has:
 
 1. **We predict who is likely to *adopt* formal finance, not who is creditworthy.** The score ranks people; it is not a probability of repayment.
 2. **The training data is a 2016–18 survey of four East African countries.** Some fields are coded differently by country. We found and documented this; we didn't hide it.
-3. **There is a real gender gap in the data.** Gender is not a model input, but we audit every output by gender, and a human makes every decision.
-4. **The Green Score is a transparent proxy**, built from country-level survey data until firm-level data is approved.
+3. **There is a real gender gap in the data.** Gender is not a model input, but we audit every output by gender, and a human makes every decision. A bar per country closed the country gap (29 → 3 pts) but not the gender or rural gaps; rural women are still recognised least well.
+4. **LightGBM beats the simple baseline consistently, but only slightly** (+0.017 PR-AUC; the 95% CI includes 0).
+5. **X% depends on the bar:** 7% of the unbanked at the median bar, between 1% (strict) and 26% (lenient).
+6. **The Green Score is a transparent proxy**, built from country-level survey data until firm-level data is approved.
 
 **Scale path:** the same pipeline already runs on Global Findex 2025 (140 economies, 2024 data).
 
@@ -90,7 +92,13 @@ For the presenter and anyone answering judges' questions. Each limit has:
 ### B2. The score is a ranking, not a probability
 - **Say:** "We show an *Inclusion score* from 0 to 100, used for ranking."
 - **Why:** class weighting (needed because only 14% have accounts) pushes scores upward. A score of 70 does not mean a 70% chance.
-- **Evidence:** calibration table in `metrics.json` (mean score vs the actual account rate per score bin) `[after Step 5]`.
+- **Evidence** (hold-out, `metrics.json → calibration_bins`): the score is inflated.
+
+  | Mean score in bin | 0.17 | 0.27 | 0.37 | 0.51 | 0.70 | 0.90 |
+  |---|---|---|---|---|---|---|
+  | Actual account rate | 6.8% | 6.2% | 10.4% | 19.1% | 29.4% | 59.2% |
+
+  A score of 90 means about a 59% account rate, not 90%. The ranking still holds: the rate rises at the top.
 - **What we did:**
   - Named it `inclusion_score` everywhere, with the caption "for ranking, not a probability".
   - Calibration (`CalibratedClassifierCV`) is an optional upgrade `[if done]`.
@@ -99,15 +107,48 @@ For the presenter and anyone answering judges' questions. Each limit has:
 - **Say:** "The model finds patterns, not causes. Giving someone a phone doesn't by itself open a bank account."
 - **What we did:** Explanations are worded as "the profile looks like…", not "because of…". Suggested products are a starting point for a conversation.
 
-### B4. One threshold, chosen on purpose
-- **Say:** "Someone 'looks bankable' if their score is at least the median score of people who already have an account."
-- **Evidence:** `bankable_bar = [after Step 5]`.
-- **Why it matters:** X% ("share of the unbanked who look bankable") isn't fixed by construction, unlike "top 10%". The same threshold drives the segment label, the cohorts, X% and the fairness table.
-- **If asked "Why the median?":** "It's a plain-language bar: 'at least as bankable as a typical account holder'. We also report the F1-optimal threshold for reference."
+### B4. One bar per country, chosen on purpose
+- **Say:** "Someone 'looks bankable' if their score is at least the median score of people who already have an account **in their own country**."
+- **Evidence** (`metrics.json → bankable_bar_by_country`, median OOF score of account holders): Kenya 0.824 · Rwanda 0.604 · Tanzania 0.756 · Uganda 0.681. The overall median, 0.754, is kept for reference.
+- **Why per country** (team decision 2026-11-28): with one overall bar, the model missed far more bankable people in low-inclusion countries (country recall gap 28.7 pts). A per-country bar compares people with their own country's account holders. See C2.
+- **Why it matters:** X% ("share of the unbanked who look bankable") isn't fixed by construction, unlike "top 10%". The same bars drive the segment label, the cohorts, X% and the fairness table.
+- **If asked "Why the median?":** "It's a plain-language bar: 'at least as bankable as a typical account holder in your country'. We also show X% at the 25th and 75th percentile (B5). The F1-optimal threshold is reported for reference only."
+- **If asked "Isn't a different bar per country unfair?":** "Country is a market, not a protected attribute. A bank works in one market, so it compares people with that market's account holders. Gender is never used for the bar or the score."
 
-### B5. Metrics
+### B5. X% depends on how strict the bar is
+- **Say:** "At the median bar, **7%** of the unbanked look as bankable as a typical account holder in their country. With a looser bar (25th percentile of account holders) that rises to about **26%**. With a stricter bar (75th percentile) it falls to about **1%**."
+- **Evidence** (`metrics.json → bar_sensitivity` on the hold-out; `priority.x_pct_sensitivity` out-of-fold on all 20,212 unbanked):
+
+  | Bar (percentile of account holders' scores, per country) | Hold-out X% | OOF X% (people) | Recall | Precision | Flag rate |
+  |---|---|---|---|---|---|
+  | p25: lenient | 26.6% | 25.7% (5,185) | 75.1% | 31.6% | 33.4% |
+  | **p50: deployed** | **7.0%** | **7.0% (1,406)** | 48.6% | 53.2% | 12.9% |
+  | p75: strict | 1.3% | 1.4% (275) | 23.3% | 74.0% | 4.4% |
+
+- **Story:** "From 1 in 100 to 1 in 4 of the unbanked, depending on how strict the bank wants to be. We default to the median: 'at least as bankable as a typical account holder'."
+- **Trade-off:** a looser bar reaches more people (recall 75%) but each contact is less likely to convert (precision 32%).
+
+### B6. Metrics
 - **Say:** "We report PR-AUC and recall at the top 10%, not accuracy. Predicting 'no account' for everyone already scores 86% accuracy."
-- **Evidence:** PR-AUC `[after Step 5]` vs base rate 0.141; ROC-AUC `[ ]`; recall@10% `[ ]`; LogReg baseline vs LightGBM `[ ]`.
+- **Evidence** (hold-out, 4,705 people):
+
+  | | LightGBM (deployed) | LogReg baseline | Random |
+  |---|---|---|---|
+  | PR-AUC | **0.547** (3.9× random) | 0.531 | 0.141 |
+  | ROC-AUC | 0.846 | 0.837 | 0.5 |
+  | recall@top-10% | 0.421 | 0.432 | 0.10 |
+
+### B7. LightGBM is only slightly better than the baseline
+- **Say:** "Our boosted model beats the simple baseline consistently, but only by a little. The data, not the algorithm, is the limit."
+- **Evidence** (`metrics.json → model_comparison`):
+  - CV PR-AUC: better in **5 of 5 folds**, by +0.012 on average, about one standard deviation (±0.011).
+  - Hold-out PR-AUC: **+0.017**, paired bootstrap 95% CI **[−0.002, +0.035]**. The interval just includes 0; 96.5% of bootstrap draws favour LightGBM.
+  - Hold-out recall@10%: **−0.011**, CI [−0.032, +0.013]: a tie.
+- **Why we still deploy LightGBM:**
+  - It is better in every fold, not just on average.
+  - It learns country-specific patterns (job codings differ by country, A3).
+  - SHAP `TreeExplainer` gives exact, fast explanations for it.
+- **If asked "Why not just logistic regression?":** "It would be a fine choice, within 0.02 PR-AUC. We picked the model that wins consistently and report the gap honestly instead of overselling it."
 
 ---
 
@@ -122,15 +163,55 @@ For the presenter and anyone answering judges' questions. Each limit has:
 - **What we did:**
   - **Gender is not a model input.** It is used only to audit.
   - **Enforced in code, twice:** the API rejects any request carrying gender (422), and the core service strips it even if a caller skips the API. Say: "Gender is blocked at the API and stripped in the core. We only use it to audit fairness."
-  - Fairness table at the operating point (`bankable_bar`): recall, precision and flag rate by gender, urban/rural, and gender × location `[after Step 5]`.
+  - Fairness table at the operating point (the per-country bar): recall, precision and flag rate by gender, urban/rural, country and gender × location. See C2.
   - We flag any recall gap above 10 points.
 - **Honest caveat:** removing gender doesn't remove bias. Proxies remain: `relationship_with_head` (spouses 10.7% vs heads of household 17.7%) and `marital_status`. That's why we *measure* outcomes by gender rather than assume fairness.
 - **If asked "Will this reinforce the gap?":**
-  - "That's the risk we test for. The audit shows `[after Step 5]`."
+  - "That's the risk we test for. The audit shows the model recognises bankable rural women less well: recall 28% vs 65% for urban men. We report it and let Amina target rural women's segments directly."
   - "A human approves every suggestion."
   - "Because the model targets *adoption*, it can be used deliberately to reach women's segments that look bankable but are unbanked."
 
-### C2. Human in the loop
+### C2. Fairness table (slide "Fairness" + MODEL_CARD)
+- **Question:** does switching from one global bar to a bar per country close the recall gaps?
+- **Metric:** **recall** at the operating point = share of real account holders the model flags as bankable. Lower recall = the model is worse at recognising bankable people in that group. Hold-out, 4,705 people; a gap above 10 pts is flagged ⚠.
+- **Source:** `metrics.json → fairness_at_global_bar`, `fairness_at_bankable_bar`, `fairness_comparison`.
+
+| Group | Account holders | Recall: one global bar | Recall: bar per country | Change (pts) |
+|---|---|---|---|---|
+| Female | 279 | 39.8% | 41.9% | +2.1 |
+| Male | 383 | 51.7% | 53.5% | +1.8 |
+| **Gender gap** | | **11.9 ⚠** | **11.6 ⚠** | −0.3 |
+| Rural | 340 | 32.4% | 35.3% | +2.9 |
+| Urban | 322 | 61.8% | 62.7% | +0.9 |
+| **Location gap** | | **29.4 ⚠** | **27.4 ⚠** | −2.0 |
+| Kenya | 304 | 58.6% | 50.0% | −8.6 |
+| Rwanda | 201 | 29.9% | 46.8% | +16.9 |
+| Tanzania | 121 | 47.9% | 47.9% | 0.0 |
+| Uganda | 36 | 36.1% | 50.0% | +13.9 |
+| **Country gap** | | **28.7 ⚠** | **3.2 ✅** | −25.5 |
+| Female · Rural | 153 | 26.8% | 28.1% | +1.3 |
+| Female · Urban | 126 | 55.6% | 58.7% | +3.1 |
+| Male · Rural | 187 | 36.9% | 41.2% | +4.3 |
+| Male · Urban | 196 | 65.8% | 65.3% | −0.5 |
+| **Gender × location gap** | | **39.0 ⚠** | **37.2 ⚠** | −1.8 |
+| *Overall X% / precision* | | *6.0% / 56.1%* | *7.0% / 53.2%* | |
+
+- **Say (slide "Fairness"):**
+  1. "A bar per country **closes the country gap**: from 29 to 3 points."
+  2. "It **does not close the gender or urban/rural gaps**: 12 → 12 and 29 → 27 points. Those gaps exist *inside* each country, so a country-level fix can't remove them."
+  3. "Rural women remain the group the model recognises least well: recall 28% vs 65% for urban men. We show this rather than hide it."
+  4. "Cost of the change: precision falls from 56% to 53%."
+- **Why the gaps remain:** gender is not an input, but the model leans on formal jobs, education and urban location, which rural women have less of (EDA §5; proxies in C1).
+- **What we do in the product:** the cohort view lets Amina pick rural women's segments directly. They are then ranked *within* their segment, not against urban men.
+- **Next options** (each needs an explicit team decision; none implemented):
+  - a bar per country × location;
+  - reweighting the training data;
+  - reporting recall by segment in the monthly review.
+  Group-specific bars by **gender** are ruled out: gender is never used to decide.
+- **Small groups:** Uganda has 36 account holders in the hold-out, so its recall moves about ±8 pts with 3 people. Treat country numbers as indicative.
+- **Bar sensitivity of the gaps** (B5): at p25 the gaps are gender 13.3 / location 17.1 / gender × location 30.5 pts; at p75 they are 7.4 / 15.8 / 21.3. The location gap stays above 10 pts at every bar.
+
+### C3. Human in the loop
 - **Say:** "Amina accepts, edits or rejects every suggestion; the AI never decides."
 - **Limit:** on the free hosting tier the decision log isn't permanent. The demo offers a CSV download; production would use a proper database.
 

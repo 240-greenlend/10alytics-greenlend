@@ -19,7 +19,8 @@ from greenlend.service import (
     validate_profile,
 )
 
-SCORE_KEYS = {"inclusion_score", "score_type", "segment", "bankable_bar", "model", "model_version", "data_source"}
+SCORE_KEYS = {"inclusion_score", "score_type", "segment", "bankable_bar", "bar_policy", "model", "model_version",
+              "data_source"}
 EXPLAIN_KEYS = SCORE_KEYS | {"positives", "negatives", "text", "suggested_product", "source"}
 REASON_KEYS = {"feature", "value", "phrase", "impact"}
 COHORT_KEYS = {"cohort_id", "country", "location_type", "cellphone_access", "job_type", "n_unbanked",
@@ -217,10 +218,21 @@ def test_deployed_model_flags_about_x_pct_of_the_unbanked(svc):
     df = pd.read_parquet(PROCESSED)
     unbanked = df[df[schemas.TARGET] == 0]
     scores = svc.models["africa"].predict_proba(unbanked[schemas.MODEL_FEATURES])[:, 1]
-    x_deployed = float((scores >= svc.bankable_bar).mean())
+    bars = [svc.bar_for(c) for c in unbanked["country"].astype(str)]
+    x_deployed = float((scores >= bars).mean())
     x_ref = svc.metrics["holdout"]["at_bankable_bar"]["x_pct_unbanked_look_bankable"]
     assert abs(x_deployed - x_ref) <= 0.03, (x_deployed, x_ref)
     check = svc.metrics.get("bankable_bar_check")
     if check is not None:  # written by train_a.py since the bar-check change
         assert check["ok"]
         assert check["x_pct_deployed_model"] == pytest.approx(x_deployed, abs=1e-9)
+
+
+def test_bar_follows_the_country(svc):
+    for country in schemas.COUNTRIES:
+        r = svc.score({**PROFILE, "country": country})
+        assert r["bankable_bar"] == round(svc.bar_for(country), 4)
+        assert r["bar_policy"] == svc.bar_policy
+    if svc.bar_policy == "per_country":
+        assert set(svc.bankable_bar_by_country) == set(schemas.COUNTRIES)
+        assert len({svc.bar_for(c) for c in schemas.COUNTRIES}) > 1
