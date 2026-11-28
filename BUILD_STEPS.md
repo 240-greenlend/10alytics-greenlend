@@ -486,7 +486,7 @@ services:
 - headline metrics
 - team
 
-**MODEL_CARD.md:**
+**MODEL_CARD.md** (limits section: reuse [docs/LIMITS.md](docs/LIMITS.md) and fill in its `[after Step N]` numbers):
 - intended use: decision support only, a human decides
 - data: Zindi 2016–18, 4 countries; Findex 2024; ES source
 - metrics: PR-AUC, ROC-AUC and recall@10% against the 14.1% base rate (CV + hold-out)
@@ -506,7 +506,7 @@ services:
   6. Fairness
   7. Green matrix
   8. Country Lens / scale
-  9. Limits
+  9. Limits (the "30-second version" in [docs/LIMITS.md](docs/LIMITS.md))
   10. Team
 - **Video (2–3 min):** follow the demo script in the brief. Live product within the first 60 s. Record on the deployed app after warming `/health`.
 
