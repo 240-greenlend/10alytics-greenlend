@@ -109,7 +109,7 @@ COUNTRIES = ["Kenya", "Rwanda", "Tanzania", "Uganda"]
 LOCATION = ["Rural", "Urban"]
 YES_NO = ["Yes", "No"]
 RELATIONSHIP = ["Head of Household", "Spouse", "Child", "Parent",
-                "Other relative", "Other non-relatives", "Dont know"]
+                "Other relative", "Other non-relatives"]   # "Dont know" is in the docs but never in the data
 MARITAL = ["Married/Living together", "Divorced/Seperated", "Widowed",
            "Single/Never Married", "Dont know"]
 EDUCATION = ["No formal education", "Primary education", "Secondary education",

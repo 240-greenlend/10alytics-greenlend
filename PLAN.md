@@ -12,7 +12,7 @@ Kickoff 29 Nov · Submission deadline **TBC at kickoff (possibly 30 Nov)** · Vo
 | Priority | Item | Done when |
 |---|---|---|
 | **Must** | **A-Africa**: Inclusion model on Zindi → API → UI, deployed | Public URL works from a phone |
-| **Should** | Fairness check (gender, rural/urban) | Table in `metrics.json` + MODEL_CARD |
+| **Should** | Fairness check (gender, rural/urban) at `bankable_bar` | Table in `metrics.json` + MODEL_CARD |
 | **Should** | **B**: Finance Gap × Green 2×2, at country level if firm microdata is late | `/firms/matrix` returns quadrants; chart in UI |
 | **Should** | **A-Global**: same idea on Findex 2025 microdata (140 economies) | Global metrics + Kenya cross-check |
 | **Nice** | **Country Lens**: k-means on Findex + IMF FAS, choropleth, B quadrant overlay | Map page live |
@@ -202,6 +202,10 @@ flowchart TB
   U1 -- Accept/Edit/Reject --> D
   U2 -- HTTP --> R
   U3 -- HTTP --> R
+  SV[[greenlend.service<br/>in-process fallback]]
+  M --> SV
+  L --> SV
+  UI -. API asleep or slow .-> SV
 ```
 
 ### 3.2 Layers and responsibilities
@@ -212,8 +216,8 @@ flowchart TB
 | ② ETL | Laptop | Load, Pandera-validate, clean missing codes, harmonise Zindi↔Findex, write parquet | Contain modelling logic |
 | ③ Offline jobs | Laptop / `make pipeline` | Train, evaluate, explain, score everyone (out-of-fold), cluster, compute B | Run on the server |
 | ④ Artifacts | Git repo | Models, explainers, precomputed tables, `metrics.json`, `manifest.json` | Hold raw data |
-| ⑤ API | Render (free tier) | Load artifacts at startup; score one profile online; serve precomputed tables; log decisions | Train or read `dataset/` |
-| ⑥ UI | Streamlit Cloud | Forms, filters, charts, Accept/Edit/Reject | Contain scoring logic (it only calls the API) |
+| ⑤ API | Render (free tier) | Thin wrapper over `greenlend.service`: validate input, call the service, log decisions | Train, read `dataset/`, or hold its own scoring logic |
+| ⑥ UI | Streamlit Cloud | Forms, filters, charts, Accept/Edit/Reject; calls the API first, then falls back to `greenlend.service` in-process | Duplicate scoring logic (it imports the same service) |
 
 ### 3.3 Key design rules
 1. **One preprocessing object.** Encoding lives inside a saved sklearn `Pipeline(ColumnTransformer → model)`. Training and the API use the same object, so the encoding at serving time always matches training.
@@ -222,7 +226,10 @@ flowchart TB
 4. **Provenance everywhere.** `manifest.json` records model version, training date, data files + hashes and metrics. Every API response carries `model_version` and `data_source`, and the UI shows them in a footer or banner. This is what keeps synthetic data labelled.
 5. **Explanation fallback chain.** `/explain` always builds the template text first. If `LLM_ENABLED` is set and the call returns within ~3 s, it rewrites that text; otherwise the template is returned with `source:"template"`. The demo never depends on the LLM.
 6. **Human in the loop.** `POST /decisions {profile_id, decision, edited_text, officer}` appends to SQLite. Render's disk is temporary, so also offer a CSV download in the UI. That's enough for a demo, and the pitch can describe a proper store as the scale path.
-7. **Two models, one interface.** `/score` takes `model: "africa" | "global"`; each loads its own pipeline and explainer behind a shared `Scorer` class.
+7. **Two models, one interface.** `/score` takes `model: "africa" | "global"`; each loads its own pipeline and explainer behind the shared `GreenLendService`.
+8. **One service, two doors.** All scoring, explanation and list logic lives in `greenlend.service`. FastAPI is a thin wrapper around it. Streamlit calls the API with a short timeout (3 s connect / 8 s read). If that fails, it imports the service and runs the same code and artifacts in-process for the rest of the session. The footer shows "Served by API" or "Local mode". A Render cold start can never freeze the demo.
+9. **One operating point.** `bankable_bar` (the median out-of-fold score of account holders) drives the segment, the priority list, X% and the fairness table. The F1-optimal threshold is reported for reference only.
+10. **Inclusion score, not probability.** Class reweighting pushes scores upward, so the output is called `inclusion_score`. It is shown as 0–100, with the caption "for ranking, not a probability". Calibrating (no reweighting + `CalibratedClassifierCV`) is an optional upgrade; only after it may the UI say "estimated probability".
 
 ### 3.4 Request flow — "Score a Profile"
 
@@ -237,13 +244,13 @@ sequenceDiagram
   UI->>API: POST /explain {model:"africa", ...}
   API->>API: Pydantic validate (422 on bad input)
   API->>M: predict_proba + SHAP values
-  M-->>API: p = 0.71, top ± features
+  M-->>API: inclusion_score = 0.71, top ± features
   API->>API: template text + product rule
   opt LLM_ENABLED and replies < 3 s
     API->>LLM: rewrite template
     LLM-->>API: plain-language text
   end
-  API-->>UI: {probability, segment, reasons, product, source, model_version}
+  API-->>UI: {inclusion_score, segment, reasons, product, source, model_version}
   UI-->>Amina: score card + Accept / Edit / Reject
   Amina->>UI: Accept
   UI->>API: POST /decisions
@@ -259,8 +266,10 @@ sequenceDiagram
 
 **Demo safety:**
 - Render's free tier sleeps when idle, so call `/health` 2 minutes before presenting.
-- If the API is unreachable, the UI shows a clear "API offline" message and offers the recorded video. It does not fail silently.
-- Optional: a `LOCAL_MODE` flag lets Streamlit import `greenlend.scoring` directly as a last-resort backup, using the same code and artifacts.
+- The UI also sends a background `/health` on start to wake Render. It never waits for it.
+- If the API doesn't answer within the short timeout, the UI switches to **local mode** (in-process `greenlend.service`, same artifacts), with a visible footer tag and a "Retry API" button. In local mode, decisions are kept in the session and the CSV download.
+- Streamlit Cloud needs `packages.txt` with `libgomp1` so LightGBM can run in local mode.
+- Last resort: the pre-recorded video.
 
 ### 3.6 Scale path (for the pitch)
 The same API can be embedded in a lending app. Add auth, a Postgres decision store and scheduled retraining when new Findex/ES rounds arrive, and A-Global already covers 140 economies.
@@ -283,7 +292,8 @@ The same API can be embedded in a lending app. Add auth, a Postgres decision sto
 │   ├── green.py          Finance Gap, Green Score, PCA, sensitivity, quadrants (firm or country)
 │   ├── synth_firms.py    schema-faithful synthetic sample generator (labelled)
 │   ├── countries.py      k-means + cluster naming
-│   └── api.py
+│   ├── service.py        GreenLendService: score, explain, priority (used by API and UI fallback)
+│   └── api.py            thin FastAPI wrapper over service.py
 ├── app/              Home.py + pages/1_Score_a_Profile.py, 2_Priority_Portfolio.py, 3_Country_Lens.py
 ├── artifacts/        model_a_africa.joblib  model_a_global.joblib  explainers  metrics.json
 │                     priority_list.parquet  country_clusters.parquet  green_matrix_country.parquet
@@ -307,7 +317,7 @@ Fill in owners at kickoff.
 | 4 | **Explanations** | | Top-3 positive / top-3 negative SHAP → phrase map → sentence + product rule (phone, no account → mobile-money wallet; self-employed → micro-loan) | `explain()` |
 | 5 | **B (Green)** | | Kickoff: check ES microdata and published green aggregates → B-2 country 2×2 → (B-1 if data arrives) → B-3 synthetic generator from the dictionary | `green_matrix_country.parquet`, **Y%** statistic |
 | 6 | **Country Lens** | | Findex country + FAS features → k-means → choropleth + B-2 overlay | `country_clusters.parquet` |
-| 7 | **API** | | FastAPI + Pydantic, endpoints below; every response includes `model_version` + `data_source` | `api.py` + tests |
+| 7 | **API** | | `service.py` holds the logic; FastAPI + Pydantic wrap it (endpoints below); every response includes `model_version` + `data_source`; UI falls back to the service in-process | `service.py`, `api.py` + tests |
 | 8 | **UI** | | 3 Streamlit pages; Accept / Edit / Reject log; filters: country, gender, urban/rural; synthetic banner | `app/` |
 | 9 | **Deploy and QA** | | API on Render, UI on Streamlit Cloud; phone test; warm `/health` before the demo | Public URLs |
 | 10 | **Story** | | README, MODEL_CARD, 8–10 slides, 2–3 min video, voting blurb (X%, Y%, both from real data) | Submission pack |
@@ -315,7 +325,7 @@ Fill in owners at kickoff.
 ### API contract (draft)
 ```
 POST /score    {model:"africa"|"global", country, age, education, job, location, has_phone, household_size?, ...}
-           →   {probability, segment:"underserved_likely"|"banked_like"|"low", model_version, data_source}
+           →   {inclusion_score (0–1, ranking), score_type:"ranking_score", segment:"underserved_likely"|"banked_like"|"low", model_version, data_source}
 POST /explain  same body → {positives, negatives, text, suggested_product, source:"template"|"llm"}
 GET  /firms/matrix?level=country|firm
            →   [{id, name, finance_gap, green_score, quadrant, data_source:"es_aggregates"|"es_microdata"|"synthetic_sample"}]
