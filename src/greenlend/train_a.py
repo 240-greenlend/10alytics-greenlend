@@ -48,6 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA = ROOT / "data" / "processed" / "zindi_clean.parquet"
 DEFAULT_OUT = ROOT / "artifacts"
 TRAIN_FILE = "dataset/Financial_Inclusion_in_Africa_Train.csv"
+BAR_CHECK_TOLERANCE = 0.03  # max gap (share of the unbanked) between deployed-model X% and reference X%
 
 FEATURES = schemas.MODEL_FEATURES
 GROUP_COLUMNS = {  # audited at the operating point; gender is never a feature
@@ -273,6 +274,25 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
     model_file = "model_a_africa.joblib"
     joblib.dump(final, out_dir / model_file)
 
+    # 6b. Bar consistency: bankable_bar comes from OOF scores of CV models, but the
+    # service compares it with scores from `final`. Check both live on the same scale:
+    # the share of the unbanked the deployed model puts at/above the bar should be
+    # close to the reference X% (hold-out). In-sample scores are slightly optimistic.
+    s_all = final.predict_proba(X)[:, 1]
+    x_ref = holdout["at_bankable_bar"]["x_pct_unbanked_look_bankable"]
+    x_dep = float((s_all[y == 0] >= bankable_bar).mean())
+    bar_check = {
+        "x_pct_reference": x_ref,
+        "x_pct_reference_source": "holdout 20%, model fit on train 80%",
+        "x_pct_deployed_model": x_dep,
+        "x_pct_deployed_model_source": "final model, all labelled rows (in-sample)",
+        "abs_diff": abs(x_dep - x_ref),
+        "tolerance": BAR_CHECK_TOLERANCE,
+        "ok": bool(abs(x_dep - x_ref) <= BAR_CHECK_TOLERANCE),
+    }
+    mark = "ok" if bar_check["ok"] else f"⚠ differs by more than {BAR_CHECK_TOLERANCE:.0%}"
+    log(f"Bar check: deployed model flags {x_dep:.1%} of the unbanked vs reference X% {x_ref:.1%} ({mark})")
+
     # 7. metrics.json + manifest merge
     version = f"africa-{date.today().isoformat()}-{_git_commit() or 'nogit'}"
     score_type = "calibrated_probability" if cfg.calibrate else "inclusion_score_uncalibrated"
@@ -290,6 +310,8 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
         "holdout": holdout,
         "bankable_bar": bankable_bar,
         "bankable_bar_definition": "median out-of-fold score of account holders (train 80%)",
+        "bankable_bar_source": f"oof_{cfg.n_splits}fold",
+        "bankable_bar_check": bar_check,
         "reference_only": {"f1_threshold": f1_thr},
         "fairness_at_bankable_bar": fairness,
         "calibration_bins": calib,
@@ -308,6 +330,7 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
         "trained_on_sha256": manifest.get("data", {}).get(TRAIN_FILE, {}).get("sha256"),
         "score_type": score_type,
         "bankable_bar": bankable_bar,
+        "bankable_bar_source": f"oof_{cfg.n_splits}fold",
         "artifacts": [model_file, "metrics.json"],
     }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")

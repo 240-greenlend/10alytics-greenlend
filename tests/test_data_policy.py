@@ -44,7 +44,7 @@ def _ok_cohorts(**overrides) -> pd.DataFrame:
         "country": ["Kenya", "Uganda"],
         "location_type": ["Rural", "Urban"],
         "n_unbanked": [MIN_COHORT_SIZE, 150],
-        "pct_look_bankable": [0.2, 0.4],
+        "share_look_bankable": [0.2, 0.4],
         "data_source": ["zindi_financial_inclusion_africa"] * 2,
     })
     return df.assign(**overrides)

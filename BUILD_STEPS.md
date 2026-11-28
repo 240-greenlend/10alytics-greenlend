@@ -210,7 +210,7 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
 
 ### Step 6 — Out-of-fold scores, priority list (local) + priority cohorts (deployed) (in `train_a.py`)
 1. Run `cross_val_predict(lgbm, X_all, y_all, cv=5, method="predict_proba")[:, 1]` over **all of Train**. Every person then gets a score from a model that never saw them.
-2. **Reuse `bankable_bar` from Step 5.** Don't recompute it here, so the list, the fairness table and the API all use the same bar.
+2. **Reuse `bankable_bar` from Step 5.** Don't recompute it here, so the list, the fairness table and the API all use the same bar. It must come from the **same training run** as the deployed `model_a_africa.joblib` (`metrics.json → bankable_bar_source`, `bankable_bar_check.ok`); `tests/test_service.py` re-checks it by scoring all of Train with the deployed model.
 3. Flag people who "look bankable": `y == 0` and `oof >= bankable_bar`.
 4. **X% = flagged / len(y == 0)** → the "share of the unbanked who look bankable" statistic. Also compute it per country.
 5. **Per-person list (local only, never deployed):** `artifacts/priority_list.parquet` with `profile_id`, `country`, `gender`, `location`, `inclusion_score`, `explanation_text`, `suggested_product`, sorted by score within each country. No raw feature columns. It is gitignored and used only in local runs and the demo video.
@@ -221,15 +221,15 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
    | `cohort_id` | e.g. `KE-Rural-Yes-Self_employed` |
    | `country`, `location_type`, `cellphone_access`, `job_type` | cohort keys |
    | `n_unbanked` | unbanked people in the cohort |
-   | `pct_look_bankable` | X% inside the cohort (share with `oof >= bankable_bar`) |
-   | `avg_score` | mean `inclusion_score` |
+   | `share_look_bankable` | X% inside the cohort, stored as a **share in [0, 1]** (e.g. `0.21`, never `21.0`): share with `oof >= bankable_bar`. The service refuses to start if it is outside [0, 1]. |
+   | `avg_score` | mean `inclusion_score`, **0–1** |
    | `suggested_product` | product rule (Step 7) applied to `representative_profile` |
    | `representative_profile` | JSON string with one value per model feature: **mode** for categorical features, **rounded median** for `age_of_respondent` / `household_size`. It's a typical profile, not a real person. |
    | `data_source` | `"zindi_financial_inclusion_africa"` |
 
    - **Suppress every cohort with `n_unbanked < 20`** (drop the row) and record how many people were suppressed.
    - Before writing, assert `check_table(cohorts) == []`.
-   - Rank cohorts by `pct_look_bankable × n_unbanked` (estimated reachable people) for the default sort.
+   - Rank cohorts by `share_look_bankable × n_unbanked` (estimated reachable people) for the default sort.
 
 ✅ **Done when:** X% is plausible overall and per country (not 0% and not 90%), `priority_cohorts.parquet` passes `check_table`, and the share of people in suppressed cohorts is reported.
 
@@ -250,9 +250,10 @@ PHRASES = {
 5. Text: *"Prioritised because the person {top 3 positive}. Main barriers: {top 3 negative}. Suggested product: {product}."*
    - **Tanzania:** its urban/rural flag looks inverted (EDA §3b), so never phrase `location_type` as a reason for TZ profiles. Skip it in the template and use the next feature.
 6. Product rules (simple, ordered, first match wins):
-   - phone + no account → **mobile-money wallet / savings**
-   - self-employed or farming → **micro-loan / agri input loan**
+   **Job before phone** (already in `src/greenlend/explain.py`, tested in `tests/test_explain.py`):
    - formally employed → **basic bank account + salary account**
+   - farming → **agri input loan**; self-employed → **micro-loan**; add **(via mobile money)** if they have a phone
+   - phone → **mobile-money wallet / savings**
    - otherwise → **group savings (chama) onboarding**
 7. **Rebuild the explainer at service startup** from the saved model: `TreeExplainer(model)` with no background data (`feature_perturbation="tree_path_dependent"`). It's cheap for trees, and it means no explainer file needs committing (the allow-list only admits `model_a_*.joblib`).
 8. **Precompute explanations** for the local per-person list (Step 6.5): store only `explanation_text` and `suggested_product`, then drop the raw features. Cohorts don't store explanations, because the UI explains their `representative_profile` live.
@@ -294,10 +295,10 @@ def get_service() -> GreenLendService: ...
 - `inclusion_score` is returned on a 0–1 scale (the UI shows ×100). The segment is `"underserved_likely"` if `inclusion_score >= bankable_bar`, `"low"` otherwise. `"banked_like"` only applies to the priority list, where account status is known.
 
 **9b. `api.py`: a thin wrapper.**
-1. Pydantic `ProfileIn`: one `Literal[...]` field per category list from `schemas.py`, plus `age_of_respondent: int = Field(ge=16, le=100)`, `household_size: int = Field(ge=1, le=30)`, and `model: Literal["africa", "global"] = "africa"`. Gender is not a field.
+1. Pydantic `ProfileIn`: one `Literal[...]` field per category list from `schemas.py`, plus `age_of_respondent: int = Field(ge=16, le=100)`, `household_size: int = Field(ge=1, le=30)`, and `model: Literal["africa", "global"] = "africa"`. Gender is not a field, and `model_config = ConfigDict(extra="forbid")` makes any extra key (gender included) a 422.
 2. At startup (lifespan handler), call `get_service()`.
 3. Each endpoint (PLAN.md §5) validates input and then calls one service method:
-   - `GET /health` → `{status, model_versions, artifact_hash}`
+   - `GET /health` → `{status, model_versions, artifact_hash, artifacts, bankable_bar, bankable_bar_source, stubs}` (hash covers model + metrics + cohorts)
    - `POST /score` → `{inclusion_score, score_type: "ranking_score", segment, model_version, data_source}`
    - `POST /explain` → the score fields plus the explanation, with `source: "template"`
    - `GET /cohorts?country=&location=&phone=&job=&limit=50` → rows of `priority_cohorts.parquet` (no per-person endpoint exists)
@@ -310,7 +311,7 @@ def get_service() -> GreenLendService: ...
 - a valid profile returns 200 and 0 ≤ `inclusion_score` ≤ 1
 - `service.score(p)` equals the `/score` response for the same profile (API and fallback agree)
 - `job_type: "Astronaut"` returns 422
-- a request that includes gender is ignored or rejected (pick one behaviour and test it)
+- a request that includes `gender_of_respondent` returns **422** (blocked at the API; the service also strips it, see docs/api_contract.md §3)
 - `/cohorts?country=Kenya` returns only Kenya cohorts, all with `n_unbanked >= 20`
 - every `representative_profile` from `/cohorts` is accepted by `/explain` (valid `ProfileIn`)
 
@@ -351,7 +352,7 @@ def call(method: str, **kwargs) -> tuple[dict, str]:
 - `pages/2_Priority_Portfolio.py`: **segments for outreach campaigns, not individuals**
   - filters for country, location, phone access, job → `call("cohorts", ...)`
   - headline metric: **"X% of the unbanked in this sample look bankable"**
-  - cohort table: keys, `n_unbanked`, `pct_look_bankable`, `avg_score` (×100), `suggested_product`, sorted by estimated reachable people
+  - cohort table: keys, `n_unbanked`, `share_look_bankable` (shown as %), `avg_score` (×100), `suggested_product`, sorted by estimated reachable people
   - **clicking a cohort** sends its `representative_profile` to `call("explain", ...)` and shows the live inclusion score and SHAP reasons, so the page stays interactive on the deployed app
   - caption: "Cohorts with fewer than 20 people are hidden. Source: Zindi Financial Inclusion in Africa."
   - expander with the fairness table from `metrics.json` (computed at `bankable_bar`)

@@ -24,7 +24,7 @@ Kickoff 29 Nov · Submission deadline **TBC at kickoff (possibly 30 Nov)** · Vo
 ### Framing decisions (agreed up front)
 1. **Two lists for one officer:** people (inclusion, A) and firms or countries (green lending, B). No dataset links individuals to green practices, so we never claim we rank *people* by greenness.
 2. **"Likely to adopt", not "creditworthy":** A predicts account ownership, not repayment. Use the wording "underserved but likely to adopt formal finance".
-3. **Gender is not a model feature.** It is used only in the fairness audit.
+3. **Gender is not a model feature.** It is used only in the fairness audit. Enforced twice: the API rejects it (422) and the service strips it.
 4. **Every number in the pitch comes from real data.** Synthetic firm data is only for showing the interface.
 
 ---
@@ -47,7 +47,7 @@ All raw files live in `dataset/` and stay local. **No raw or row-level data is c
 - **Audit only:** `gender_of_respondent`. **Dropped:** `uniqueid`. `year` duplicates `country`, so drop it or keep it, but don't count it as a signal.
 - **Evaluation:** only Train has labels. Use stratified 5-fold CV on Train (stratify on `bank_account` × `country`) plus a held-out 20% for the final report. Test can only be used as an unlabelled scoring pool or a Zindi leaderboard submission.
 - **Priority list:** score with **out-of-fold** predictions. In-sample scores would overfit. Keep `bank_account = No` and OOF score ≥ **the median OOF score of people who do have an account** ("looks at least as bankable as a typical account holder"), ranked per country. Don't use "top decile of the unbanked": that makes X% = 10% by construction.
-- **Priority cohorts (what gets deployed):** group the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level`). Each cohort gets `n_unbanked`, `pct_look_bankable`, `avg_score`, `suggested_product`, `representative_profile` and `data_source`. Cohorts with fewer than 20 people are suppressed. The per-person list stays local (decision in §9 Q6).
+- **Priority cohorts (what gets deployed):** group the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level`). Each cohort gets `n_unbanked`, `share_look_bankable` (0–1), `avg_score`, `suggested_product`, `representative_profile` and `data_source`. Cohorts with fewer than 20 people are suppressed. The per-person list stays local (decision in §9 Q6).
 
 ### 2.2 A-Global (Findex) — harmonised features
 Findex doesn't have every Zindi column, so A-Global is a separate model trained on shared concepts:
@@ -319,7 +319,7 @@ Fill in owners at kickoff.
 | 1 | **ETL** | | Zindi, Findex and FAS loaders + Pandera schemas → parquet; Zindi↔Findex harmonisation map | Parquet + `test_etl.py` |
 | 2 | **A-Africa** | | LogReg baseline → LightGBM (class weights) → CV PR-AUC, ROC-AUC, recall@top-10% → fairness by gender × location → SHAP → OOF scores → priority cohorts (n ≥ 20) + local per-person list | Artifacts, **X%** statistic |
 | 3 | **A-Global** | | Same pipeline on Findex harmonised features with `wgt`; global + by-region + Kenya metrics; Kenya driver comparison | `model_a_global`, comparison chart |
-| 4 | **Explanations** | | Top-3 positive / top-3 negative SHAP → phrase map → sentence + product rule (phone, no account → mobile-money wallet; self-employed → micro-loan) | `explain()` |
+| 4 | **Explanations** | | Top-3 positive / top-3 negative SHAP → phrase map → sentence + product rule, job before phone (formal job → salary account; farming/self-employed → agri input loan / micro-loan, via mobile money if phone; phone → mobile-money wallet; else group savings) | `explain()` |
 | 5 | **B (Green)** | | Kickoff: check ES microdata and published green aggregates → B-2 country 2×2 → (B-1 if data arrives) → B-3 synthetic generator from the dictionary | `green_matrix_country.parquet`, **Y%** statistic |
 | 6 | **Country Lens** | | Findex country + FAS features → k-means → choropleth + B-2 overlay | `country_clusters.parquet` |
 | 7 | **API** | | `service.py` holds the logic; FastAPI + Pydantic wrap it (endpoints below); every response includes `model_version` + `data_source`; UI falls back to the service in-process | `service.py`, `api.py` + tests |
@@ -336,11 +336,11 @@ GET  /firms/matrix?level=country|firm
            →   [{id, name, finance_gap, green_score, quadrant, data_source:"es_aggregates"|"es_microdata"|"synthetic_sample"}]
 GET  /countries → [{iso3, cluster, cluster_name, account_pct, mobile_money_pct, gender_gap, branches_100k, agents_100k, fas_year}]
 GET  /cohorts?country=&location=&phone=&job=&limit=50
-           →   [{cohort_id, country, location_type, cellphone_access, job_type, n_unbanked (≥ 20), pct_look_bankable,
+           →   [{cohort_id, country, location_type, cellphone_access, job_type, n_unbanked (≥ 20), share_look_bankable (0–1),
                  avg_score, suggested_product, representative_profile, data_source}]   (no per-person endpoint)
 GET  /presets  → [{name, story, profile}]   ("Amina's customers", hand-made)
 POST /decisions {subject_id (preset or cohort id), decision:"accept"|"edit"|"reject", edited_text?, officer?} → {id, saved_at}
-GET  /health   → {status, model_versions, artifact_hash}
+GET  /health   → {status, model_versions, artifact_hash (model+metrics+cohorts), artifacts, bankable_bar, bankable_bar_source, stubs}
 ```
 
 ---
@@ -403,7 +403,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 5. Enterprise Surveys: microdata status; which green indicators are published as country aggregates; exact codes and options for `ge7b`, `ge8b` and the finance items in the chosen survey round.
 6. ✅ **Decided (2026-11-28): option (a), with a cohort view instead of a per-person list.**
    - No per-person priority list is deployed. The full list stays local-only and appears in the demo video.
-   - `artifacts/priority_cohorts.parquet` (committed) groups the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level` instead of `job_type`). Columns: `n_unbanked`, `pct_look_bankable` (X%), `avg_score`, `suggested_product`, `representative_profile` (mode of each categorical feature, rounded median of numeric ones), `data_source`. Cohorts with fewer than 20 people are suppressed.
+   - `artifacts/priority_cohorts.parquet` (committed) groups the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level` instead of `job_type`). Columns: `n_unbanked`, `share_look_bankable` (X% as a 0–1 share), `avg_score`, `suggested_product`, `representative_profile` (mode of each categorical feature, rounded median of numeric ones), `data_source`. Cohorts with fewer than 20 people are suppressed.
    - Priority Portfolio shows the cohort table with filters. Clicking a cohort sends its `representative_profile` to `/explain` and shows the live score and SHAP explanation, so the page stays interactive when deployed.
    - Score a Profile gets 3–5 hand-made presets ("Amina's customers") for one-click tries.
    - `country_clusters.parquet` is committed too: it is country-level and comes from published Findex and FAS indicators.

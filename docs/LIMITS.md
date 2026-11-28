@@ -63,7 +63,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
   - Uganda has no "Informally employed", and 27% "Other Income".
 - **What we did:**
   - Cohorts are built **within** each country, so categories are compared like for like.
-  - The product rule "self-employed → micro-loan / agri input loan" covers farmers coded as self-employed.
+  - The product rule "self-employed → micro-loan" covers farmers coded as self-employed (Tanzania and Uganda have no "Farming" code), so they get a micro-loan rather than an agri input loan.
   - The Findex harmonisation uses a per-country job map.
 - **If asked:** "We treat job type as meaningful *within* a country, not across countries."
 
@@ -83,7 +83,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
 - **Say:** "The model answers 'who looks like people who already use formal finance?', not 'who will repay a loan?'"
 - **What we did:**
   - We use the wording "**underserved but likely to adopt**" everywhere.
-  - The suggested products are entry products: mobile-money wallet, savings, micro-loan, group savings.
+  - The suggested products are entry products: salary account, agri input loan, micro-loan, mobile-money wallet, group savings. The rule checks job before phone, so a salaried nurse with a phone gets a salary account.
   - A credit decision still needs the lender's own underwriting.
 - **If asked "So you can't use this for lending?":** "It's for *outreach*: deciding which customer segments to approach first and with which entry product. Underwriting stays with the lender."
 
@@ -121,6 +121,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
   - Tertiary: men 55.6% vs women 46.5%.
 - **What we did:**
   - **Gender is not a model input.** It is used only to audit.
+  - **Enforced in code, twice:** the API rejects any request carrying gender (422), and the core service strips it even if a caller skips the API. Say: "Gender is blocked at the API and stripped in the core. We only use it to audit fairness."
   - Fairness table at the operating point (`bankable_bar`): recall, precision and flag rate by gender, urban/rural, and gender × location `[after Step 5]`.
   - We flag any recall gap above 10 points.
 - **Honest caveat:** removing gender doesn't remove bias. Proxies remain: `relationship_with_head` (spouses 10.7% vs heads of household 17.7%) and `marital_status`. That's why we *measure* outcomes by gender rather than assume fairness.

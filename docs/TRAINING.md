@@ -83,6 +83,7 @@ CV logreg  PR-AUC 0.565 ± 0.007 · ROC-AUC 0.854 · recall@10% 0.431
 CV lgbm    PR-AUC 0.577 ± 0.011 · ROC-AUC 0.855 · recall@10% 0.445
 Winner: lgbm · bankable_bar = 0.7539 (F1 threshold 0.6858, reference only)
 Hold-out lgbm: PR-AUC 0.547 · ROC-AUC 0.846 · X% (unbanked flagged) 6.0%
+Bar check: deployed model flags 5.0% of the unbanked vs reference X% 6.0% (ok)
   fairness gender            recall gap 11.9 pts  ⚠ gap > 10 pts
   fairness location          recall gap 29.4 pts  ⚠ gap > 10 pts
   fairness country           recall gap 28.7 pts  ⚠ gap > 10 pts
@@ -109,6 +110,8 @@ Hold-out lgbm: PR-AUC 0.547 · ROC-AUC 0.846 · X% (unbanked flagged) 6.0%
 | `holdout.baseline_logreg` | "vs baseline" comparison |
 | `cv.<model>.<metric>.mean/std` | Stability (± across folds) |
 | `bankable_bar` | Used by Step 6 (cohorts) and Step 9 (API segment). **Never recompute it elsewhere.** |
+| `bankable_bar_source` | Where the bar came from: `oof_5fold` (out-of-fold scores of the CV models) |
+| `bankable_bar_check` | Proof the bar fits the **deployed** model: share of the unbanked the final model scores ≥ bar vs the hold-out X%. `ok` if within 3 pts. If `ok` is false, don't ship: the bar and the model are on different scales. |
 | `holdout.at_bankable_bar` | Flag rate, recall, precision and X% at the operating point |
 | `fairness_at_bankable_bar` | Fairness table (slide + MODEL_CARD) |
 | `calibration_bins` | Evidence that the score is not a probability |
