@@ -208,7 +208,18 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
 
 > **Code ready (2026-11-28):** `src/greenlend/train_a.py`, `tests/test_train_a.py`, `make train` / `make train-quick`. How to run it and read the results: [docs/TRAINING.md](docs/TRAINING.md).
 
-### Step 6 — Out-of-fold scores, priority list (local) + priority cohorts (deployed) (in `train_a.py`)
+### Step 6 — Out-of-fold scores, priority list (local) + priority cohorts (deployed) (`src/greenlend/priority.py`) ✅ Done 2026-11-28
+
+> **Run:** `make priority` (after `make train`; `make pipeline` runs etl → train → priority). `make train` rewrites `metrics.json`, so always rerun `make priority` after it.
+>
+> **Results (reference run, seed 42):**
+> - OOF over all 23,524 rows (5-fold LightGBM): PR-AUC 0.575.
+> - **X% = 7.0%** of the unbanked look bankable (1,406 of 20,212) with the **per-country bar** (5.9% with one global bar). Same as the hold-out 7.0%.
+> - By country: Kenya 8.8% · Rwanda 10.0% · Tanzania 2.6% · Uganda 4.0% (with one global bar, Kenya was 15.4% and dominated the top cohorts).
+> - Sensitivity (OOF X%): p25 25.7% · p50 7.0% · p75 1.4%.
+> - Cohorts: 81 kept, 36 suppressed (< 20 people) = 228 people (1.1% of the unbanked). `education_level` as the 4th key would suppress 0.6%, but `job_type` is kept because it matches the API filter `job`.
+> - Top cohorts by reach: `RW-Rural-Yes-Farming_and_Fishing` (2,822 unbanked, 6.4%), `RW-Rural-Yes-Self_employed` (292, 49%), `KE-Urban-Yes-Self_employed` (291, 37%).
+> - Tests: `tests/test_priority.py`.
 1. Run `cross_val_predict(lgbm, X_all, y_all, cv=5, method="predict_proba")[:, 1]` over **all of Train**. Every person then gets a score from a model that never saw them.
 2. **Reuse `bankable_bar` from Step 5.** Don't recompute it here, so the list, the fairness table and the API all use the same bar. It must come from the **same training run** as the deployed `model_a_africa.joblib` (`metrics.json → bankable_bar_source`, `bankable_bar_check.ok`); `tests/test_service.py` re-checks it by scoring all of Train with the deployed model.
 3. Flag people who "look bankable": `y == 0` and `oof >= bankable_bar`.

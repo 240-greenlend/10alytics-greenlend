@@ -229,7 +229,7 @@ flowchart TB
 6. **Human in the loop.** `POST /decisions {profile_id, decision, edited_text, officer}` appends to SQLite. Render's disk is temporary, so also offer a CSV download in the UI. That's enough for a demo, and the pitch can describe a proper store as the scale path.
 7. **Two models, one interface.** `/score` takes `model: "africa" | "global"`; each loads its own pipeline and explainer behind the shared `GreenLendService`.
 8. **One service, two doors.** All scoring, explanation and list logic lives in `greenlend.service`. FastAPI is a thin wrapper around it. Streamlit calls the API with a short timeout (3 s connect / 8 s read). If that fails, it imports the service and runs the same code and artifacts in-process for the rest of the session. The footer shows "Served by API" or "Local mode". A Render cold start can never freeze the demo.
-9. **One operating point.** `bankable_bar` (the median out-of-fold score of account holders) drives the segment, the priority list, X% and the fairness table. The F1-optimal threshold is reported for reference only.
+9. **One operating point, set per country.** `bankable_bar` = the median out-of-fold score of account holders **in the person's country** (decided 2026-11-28 after the fairness audit; `--bar-policy global` keeps one overall bar). The same bars drive the segment, the priority list, X% and the fairness table. X% is also reported at the 25th/75th percentile for sensitivity. The F1-optimal threshold is reported for reference only.
 10. **Inclusion score, not probability.** Class reweighting pushes scores upward, so the output is called `inclusion_score`. It is shown as 0–100, with the caption "for ranking, not a probability". Calibrating (no reweighting + `CalibratedClassifierCV`) is an optional upgrade; only after it may the UI say "estimated probability".
 
 ### 3.4 Request flow — "Score a Profile"
@@ -340,7 +340,7 @@ GET  /cohorts?country=&location=&phone=&job=&limit=50
                  avg_score, suggested_product, representative_profile, data_source}]   (no per-person endpoint)
 GET  /presets  → [{name, story, profile}]   ("Amina's customers", hand-made)
 POST /decisions {subject_id (preset or cohort id), decision:"accept"|"edit"|"reject", edited_text?, officer?} → {id, saved_at}
-GET  /health   → {status, model_versions, artifact_hash (model+metrics+cohorts), artifacts, bankable_bar, bankable_bar_source, stubs}
+GET  /health   → {status, model_versions, artifact_hash (model+metrics+cohorts), artifacts, bankable_bar, bankable_bar_by_country, bar_policy, bankable_bar_source, stubs}
 ```
 
 ---

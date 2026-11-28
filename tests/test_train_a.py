@@ -66,6 +66,43 @@ def test_manifest_is_merged_not_overwritten(run):
     assert data["models"]["africa"]["bankable_bar"] == m["bankable_bar"]
 
 
+def test_per_country_bars(run):
+    _, m, _, _ = run
+    assert m["bar_policy"] == "per_country"
+    assert set(m["bankable_bar_by_country"]) == set(schemas.COUNTRIES)
+    assert all(0 < v < 1 for v in m["bankable_bar_by_country"].values())
+    assert set(m["fairness_at_global_bar"]) == set(m["fairness_at_bankable_bar"])
+    assert set(m["fairness_comparison"]["country"]) == {"global_bar", "operating_bar"}
+
+
+def test_bar_sensitivity_is_monotone(run):
+    _, m, _, _ = run
+    s = m["bar_sensitivity"]
+    assert list(s) == ["p25", "p50", "p75"]
+    x = [s[q]["holdout"]["x_pct_unbanked_look_bankable"] for q in s]
+    assert x[0] >= x[1] >= x[2]
+    assert s["p50"]["bars"]["global"] == m["bankable_bar"]
+    assert s["p50"]["holdout"] == m["holdout"]["at_bankable_bar"]
+
+
+def test_model_comparison_has_folds_and_ci(run):
+    _, m, _, _ = run
+    c = m["model_comparison"]
+    if c is None:  # logreg won on the sample: nothing to compare
+        return
+    assert c["cv_per_fold_diff"]["pr_auc"]["n_folds"] == len(m["cv"]["lgbm"]["pr_auc"]["folds"])
+    lo, hi = c["holdout_paired_bootstrap"]["pr_auc"]["ci95"]
+    assert lo <= hi
+
+
+def test_global_policy_uses_one_bar():
+    import numpy as np
+    bars = {"global": 0.5, "by_country": {"Kenya": 0.8, "Rwanda": 0.3}}
+    c = np.array(["Kenya", "Rwanda", "Uganda"])
+    assert train_a.row_bars(c, bars, "global").tolist() == [0.5, 0.5, 0.5]
+    assert train_a.row_bars(c, bars, "per_country").tolist() == [0.8, 0.3, 0.5]  # missing country → global
+
+
 def test_recall_at_k():
     y = np.array([1, 0, 1, 0, 0, 0, 0, 0, 0, 1])
     s = np.array([.9, .8, .7, .1, .1, .1, .1, .1, .1, .05])

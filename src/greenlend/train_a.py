@@ -5,11 +5,12 @@ What it does
 2. 5-fold CV on the other 80% for a LogReg baseline and LightGBM.
    Metrics: PR-AUC, ROC-AUC, recall@top-10% (not accuracy: the base rate is 14%).
 3. Pick the model with the best mean CV PR-AUC.
-4. Operating point: bankable_bar = median out-of-fold score of account holders.
-   This is the ONLY threshold the product uses. The F1-optimal threshold is
-   saved as reference_only.
+4. Operating point: bankable_bar = median out-of-fold score of account holders,
+   one per country by default (--bar-policy global for a single bar). These are
+   the ONLY thresholds the product uses. Also: X% sensitivity at p25/p75, and
+   LightGBM vs LogReg per fold + paired bootstrap. F1 threshold = reference_only.
 5. Refit the winner on the 80%, evaluate once on the hold-out:
-   metrics, fairness at bankable_bar, calibration bins.
+   metrics, fairness at the operating bars and at one global bar, calibration bins.
 6. Refit the winner on all labelled rows and save it for serving.
 7. Write metrics.json and merge the model entry into manifest.json.
 
@@ -57,6 +58,8 @@ GROUP_COLUMNS = {  # audited at the operating point; gender is never a feature
     "country": "country",
 }
 RECALL_GAP_FLAG = 0.10  # flag fairness gaps above 10 percentage points
+BAR_QUANTILES = {"p25": 0.25, "p50": 0.50, "p75": 0.75}  # sensitivity; p50 = bankable_bar
+BAR_POLICIES = ("per_country", "global")
 
 
 @dataclass
@@ -69,10 +72,12 @@ class Config:
     learning_rate: float = 0.05
     num_leaves: int = 31
     calibrate: bool = False
+    bar_policy: str = "per_country"   # "per_country" | "global"
+    n_bootstrap: int = 1000            # hold-out LightGBM vs LogReg comparison
 
     @classmethod
     def quick(cls, **kw) -> "Config":
-        return cls(n_splits=3, n_estimators=60, **kw)
+        return cls(n_splits=3, n_estimators=60, n_bootstrap=100, **kw)
 
 
 # --- Models ----------------------------------------------------------------
@@ -153,7 +158,47 @@ def f1_threshold(y: np.ndarray, score: np.ndarray) -> float:
     return float(t[np.nanargmax(f1[:-1])])
 
 
-def fairness_table(df: pd.DataFrame, y: np.ndarray, score: np.ndarray, bar: float) -> dict:
+def compute_bars(score: np.ndarray, y: np.ndarray, countries: np.ndarray, q: float = 0.5) -> dict:
+    """Quantile q of the scores of account holders: overall and per country."""
+    by_country = {c: float(np.quantile(score[(countries == c) & (y == 1)], q))
+                  for c in schemas.COUNTRIES if ((countries == c) & (y == 1)).any()}
+    return {"global": float(np.quantile(score[y == 1], q)), "by_country": by_country}
+
+
+def row_bars(countries: np.ndarray, bars: dict, policy: str) -> np.ndarray:
+    """One bar per row: the person's country bar (per_country) or the global bar."""
+    if policy == "global":
+        return np.full(len(countries), bars["global"])
+    return np.array([bars["by_country"].get(c, bars["global"]) for c in countries], dtype=float)
+
+
+def gap_summary(fairness: dict) -> dict:
+    return {name: {"recall_gap": f["recall_gap"], "flagged": f["flagged"],
+                   "recall_by_group": {g: r["recall"] for g, r in f["groups"].items()}}
+            for name, f in fairness.items()}
+
+
+def compare_models(y: np.ndarray, s_a: np.ndarray, s_b: np.ndarray, k: float, n_boot: int, seed: int) -> dict:
+    """Hold-out difference a − b with a paired bootstrap 95% CI (same resampled rows for both)."""
+    rng = np.random.default_rng(seed)
+    key = f"recall_at_{int(k * 100)}"
+    point = {m: ranking_metrics(y, s_a, k)[m] - ranking_metrics(y, s_b, k)[m] for m in ("pr_auc", key)}
+    draws = {m: [] for m in point}
+    for _ in range(n_boot):
+        i = rng.integers(0, len(y), len(y))
+        if y[i].min() == y[i].max():
+            continue
+        a, b = ranking_metrics(y[i], s_a[i], k), ranking_metrics(y[i], s_b[i], k)
+        for m in point:
+            draws[m].append(a[m] - b[m])
+    return {m: {"diff": point[m], "ci95": [float(np.quantile(draws[m], 0.025)), float(np.quantile(draws[m], 0.975))],
+                "share_boot_a_better": float(np.mean(np.array(draws[m]) > 0))}
+            for m in point}
+
+
+def fairness_table(df: pd.DataFrame, y: np.ndarray, score: np.ndarray, bar: float | np.ndarray) -> dict:
+    """Metrics per group at the operating point. `bar` is one number or one bar per row."""
+    bar = np.broadcast_to(np.asarray(bar, dtype=float), score.shape)
     out: dict = {}
     groups = {**GROUP_COLUMNS, "gender_x_location": None}
     for name, col in groups.items():
@@ -161,7 +206,7 @@ def fairness_table(df: pd.DataFrame, y: np.ndarray, score: np.ndarray, bar: floa
         rows = {}
         for level in sorted(keys.unique()):
             m = (keys == level).to_numpy()
-            rows[level] = at_threshold(y[m], score[m], bar)
+            rows[level] = at_threshold(y[m], score[m], bar[m])
         recalls = [r["recall"] for r in rows.values()]
         out[name] = {
             "groups": rows,
@@ -190,7 +235,8 @@ def cross_validate(pipe: Pipeline, X: pd.DataFrame, y: np.ndarray, strata: pd.Se
         model = _fresh(pipe).fit(X.iloc[tr], y[tr])
         oof[va] = model.predict_proba(X.iloc[va])[:, 1]
         folds.append(ranking_metrics(y[va], oof[va], cfg.top_k))
-    summary = {m: {"mean": float(np.mean([f[m] for f in folds])), "std": float(np.std([f[m] for f in folds]))}
+    summary = {m: {"mean": float(np.mean([f[m] for f in folds])), "std": float(np.std([f[m] for f in folds])),
+                   "folds": [float(f[m]) for f in folds]}
                for m in folds[0]}
     return summary, oof
 
@@ -246,41 +292,89 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
     winner = max(cv_results, key=lambda n: cv_results[n]["pr_auc"]["mean"])
     oof = oof_scores[winner]
 
-    # 4. Operating point from out-of-fold scores on the 80%
-    bankable_bar = float(np.median(oof[y_tr == 1]))
+    # 4. Operating point from out-of-fold scores on the 80%.
+    # bankable_bar = median OOF score of account holders, per country by default
+    # (team decision 2026-11-28: one global bar under-selects low-base-rate groups).
+    if cfg.bar_policy not in BAR_POLICIES:
+        raise ValueError(f"bar_policy must be one of {BAR_POLICIES}")
+    c_tr, c_ho, c_all = (df["country"].astype(str).to_numpy()[i] for i in (idx_tr, idx_ho, np.arange(len(df))))
+    bars_q = {name: compute_bars(oof, y_tr, c_tr, q) for name, q in BAR_QUANTILES.items()}
+    bars = bars_q["p50"]
+    bankable_bar = bars["global"]
     f1_thr = f1_threshold(y_tr, oof)
-    log(f"Winner: {winner} · bankable_bar = {bankable_bar:.4f} (F1 threshold {f1_thr:.4f}, reference only)")
+    by_c = " · ".join(f"{c} {v:.3f}" for c, v in bars["by_country"].items())
+    log(f"Winner: {winner} · bar policy {cfg.bar_policy} · global bar {bankable_bar:.4f} · per country: {by_c} "
+        f"(F1 threshold {f1_thr:.4f}, reference only)")
 
     # 5. Hold-out evaluation (fit on 80%, score the 20% once)
     fitted = _fresh(models[winner]).fit(X_tr, y_tr)
     s_ho = fitted.predict_proba(X_ho)[:, 1]
     df_ho = df.iloc[idx_ho].reset_index(drop=True)
+    bar_ho = row_bars(c_ho, bars, cfg.bar_policy)
+    bar_ho_global = row_bars(c_ho, bars, "global")
+    s_ho_logreg = _fresh(models["logreg"]).fit(X_tr, y_tr).predict_proba(X_ho)[:, 1] if winner != "logreg" else None
     holdout = {
         **ranking_metrics(y_ho, s_ho, cfg.top_k),
-        "at_bankable_bar": at_threshold(y_ho, s_ho, bankable_bar),
-        "baseline_logreg": ranking_metrics(y_ho, _fresh(models["logreg"]).fit(X_tr, y_tr).predict_proba(X_ho)[:, 1], cfg.top_k)
-        if winner != "logreg" else None,
+        "at_bankable_bar": at_threshold(y_ho, s_ho, bar_ho),
+        "at_global_bar": at_threshold(y_ho, s_ho, bar_ho_global),
+        "baseline_logreg": ranking_metrics(y_ho, s_ho_logreg, cfg.top_k) if s_ho_logreg is not None else None,
     }
-    fairness = fairness_table(df_ho, y_ho, s_ho, bankable_bar)
+    fairness = fairness_table(df_ho, y_ho, s_ho, bar_ho)
+    fairness_global = fairness_table(df_ho, y_ho, s_ho, bar_ho_global)
     calib = calibration_bins(y_ho, s_ho)
     log(f"Hold-out {winner}: PR-AUC {holdout['pr_auc']:.3f} · ROC-AUC {holdout['roc_auc']:.3f} · "
-        f"X% (unbanked flagged) {holdout['at_bankable_bar']['x_pct_unbanked_look_bankable']:.1%}")
-    for name, f in fairness.items():
-        mark = "  ⚠ gap > 10 pts" if f["flagged"] else ""
-        log(f"  fairness {name:<17} recall gap {f['recall_gap']*100:4.1f} pts{mark}")
+        f"X% (unbanked flagged) {holdout['at_bankable_bar']['x_pct_unbanked_look_bankable']:.1%} "
+        f"(global bar: {holdout['at_global_bar']['x_pct_unbanked_look_bankable']:.1%})")
+    log("  fairness recall gap       global bar → per-country bar")
+    for name in fairness:
+        g0, g1 = fairness_global[name]["recall_gap"], fairness[name]["recall_gap"]
+        mark = "  ⚠ gap > 10 pts" if fairness[name]["flagged"] else ""
+        log(f"  {name:<24}{g0*100:5.1f} pts → {g1*100:5.1f} pts{mark}")
+
+    # 5b. Is LightGBM really better than the baseline? Per-fold and paired bootstrap.
+    k = f"recall_at_{int(cfg.top_k * 100)}"
+    model_comparison = None
+    if s_ho_logreg is not None:
+        fold_diff = {m: np.subtract(cv_results[winner][m]["folds"], cv_results["logreg"][m]["folds"])
+                     for m in ("pr_auc", k)}
+        model_comparison = {
+            "cv_per_fold_diff": {m: {"diffs": d.tolist(), "mean": float(d.mean()), "n_folds_better": int((d > 0).sum()),
+                                     "n_folds": int(len(d))} for m, d in fold_diff.items()},
+            "holdout_paired_bootstrap": compare_models(y_ho, s_ho, s_ho_logreg, cfg.top_k, cfg.n_bootstrap, cfg.seed),
+            "n_bootstrap": cfg.n_bootstrap,
+        }
+        hb = model_comparison["holdout_paired_bootstrap"]
+        log(f"{winner} − logreg: CV PR-AUC better in {model_comparison['cv_per_fold_diff']['pr_auc']['n_folds_better']}"
+            f"/{cfg.n_splits} folds · hold-out PR-AUC {hb['pr_auc']['diff']:+.3f} "
+            f"[95% CI {hb['pr_auc']['ci95'][0]:+.3f}, {hb['pr_auc']['ci95'][1]:+.3f}] · "
+            f"{k} {hb[k]['diff']:+.3f} [{hb[k]['ci95'][0]:+.3f}, {hb[k]['ci95'][1]:+.3f}]")
+
+    # 5c. Sensitivity of X% (and fairness) to how strict the bar is: p25 / p50 / p75
+    sensitivity = {}
+    for name, b in bars_q.items():
+        rb = row_bars(c_ho, b, cfg.bar_policy)
+        sensitivity[name] = {
+            "quantile": BAR_QUANTILES[name],
+            "bars": b,
+            "holdout": at_threshold(y_ho, s_ho, rb),
+            "fairness_gaps": {g: f["recall_gap"] for g, f in fairness_table(df_ho, y_ho, s_ho, rb).items()},
+        }
+    log("Bar sensitivity (hold-out X%): " + " · ".join(
+        f"{n} {v['holdout']['x_pct_unbanked_look_bankable']:.1%}" for n, v in sensitivity.items()))
 
     # 6. Final model for serving: refit on all labelled rows
     final = _fresh(models[winner]).fit(X, y)
     model_file = "model_a_africa.joblib"
     joblib.dump(final, out_dir / model_file)
 
-    # 6b. Bar consistency: bankable_bar comes from OOF scores of CV models, but the
-    # service compares it with scores from `final`. Check both live on the same scale:
-    # the share of the unbanked the deployed model puts at/above the bar should be
+    # 6b. Bar consistency: the bars come from OOF scores of CV models, but the
+    # service compares them with scores from `final`. Check both live on the same scale:
+    # the share of the unbanked the deployed model puts at/above its bar should be
     # close to the reference X% (hold-out). In-sample scores are slightly optimistic.
     s_all = final.predict_proba(X)[:, 1]
+    bar_all = row_bars(c_all, bars, cfg.bar_policy)
     x_ref = holdout["at_bankable_bar"]["x_pct_unbanked_look_bankable"]
-    x_dep = float((s_all[y == 0] >= bankable_bar).mean())
+    x_dep = float((s_all[y == 0] >= bar_all[y == 0]).mean())
     bar_check = {
         "x_pct_reference": x_ref,
         "x_pct_reference_source": "holdout 20%, model fit on train 80%",
@@ -296,7 +390,6 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
     # 7. metrics.json + manifest merge
     version = f"africa-{date.today().isoformat()}-{_git_commit() or 'nogit'}"
     score_type = "calibrated_probability" if cfg.calibrate else "inclusion_score_uncalibrated"
-    k = f"recall_at_{int(cfg.top_k * 100)}"
     metrics = {
         "model_version": version,
         "score_type": score_type,
@@ -308,12 +401,21 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
         "n_rows": {"all": int(len(df)), "train_cv": int(len(idx_tr)), "holdout": int(len(idx_ho))},
         "cv": cv_results,
         "holdout": holdout,
+        "bar_policy": cfg.bar_policy,
         "bankable_bar": bankable_bar,
-        "bankable_bar_definition": "median out-of-fold score of account holders (train 80%)",
+        "bankable_bar_by_country": bars["by_country"],
+        "bankable_bar_definition": "median out-of-fold score of account holders (train 80%); "
+                                   "per country when bar_policy == 'per_country', else overall. "
+                                   "'bankable_bar' is the overall value (reference when per_country).",
         "bankable_bar_source": f"oof_{cfg.n_splits}fold",
         "bankable_bar_check": bar_check,
+        "bar_sensitivity": sensitivity,
+        "model_comparison": model_comparison,
         "reference_only": {"f1_threshold": f1_thr},
         "fairness_at_bankable_bar": fairness,
+        "fairness_at_global_bar": fairness_global,
+        "fairness_comparison": {name: {"global_bar": fairness_global[name]["recall_gap"],
+                                       "operating_bar": fairness[name]["recall_gap"]} for name in fairness},
         "calibration_bins": calib,
         "final_model_fit_on": "all labelled rows (train 80% + hold-out 20%)",
         "primary_metric": "pr_auc",
@@ -329,7 +431,9 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
         "trained_on": [TRAIN_FILE],
         "trained_on_sha256": manifest.get("data", {}).get(TRAIN_FILE, {}).get("sha256"),
         "score_type": score_type,
+        "bar_policy": cfg.bar_policy,
         "bankable_bar": bankable_bar,
+        "bankable_bar_by_country": bars["by_country"],
         "bankable_bar_source": f"oof_{cfg.n_splits}fold",
         "artifacts": [model_file, "metrics.json"],
     }
@@ -350,9 +454,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--quick", action="store_true", help="fewer trees and 3 folds, for a smoke test")
     parser.add_argument("--calibrate", action="store_true", help="no class weights + isotonic calibration")
+    parser.add_argument("--bar-policy", choices=BAR_POLICIES, default="per_country",
+                        help="one bankable_bar per country (default) or one overall bar")
     args = parser.parse_args()
 
-    cfg = (Config.quick if args.quick else Config)(seed=args.seed, calibrate=args.calibrate)
+    cfg = (Config.quick if args.quick else Config)(seed=args.seed, calibrate=args.calibrate,
+                                                   bar_policy=args.bar_policy)
     train(args.data, args.out_dir, cfg, args.manifest)
 
 

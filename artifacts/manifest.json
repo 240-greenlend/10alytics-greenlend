@@ -39,15 +39,22 @@
   },
   "models": {
     "africa": {
-      "model_version": "africa-2026-11-28-4f770b5",
-      "trained_at": "2026-11-28T10:49:14+00:00",
-      "git_commit": "4f770b5",
+      "model_version": "africa-2026-11-28-fed5034",
+      "trained_at": "2026-11-28T12:48:40+00:00",
+      "git_commit": "fed5034",
       "trained_on": [
         "dataset/Financial_Inclusion_in_Africa_Train.csv"
       ],
       "trained_on_sha256": "05c0e0801e85eaccd1457012a2af155da77d1ebb3c48371949faea231741ed34",
       "score_type": "inclusion_score_uncalibrated",
+      "bar_policy": "per_country",
       "bankable_bar": 0.7539356553396466,
+      "bankable_bar_by_country": {
+        "Kenya": 0.8237370994370321,
+        "Rwanda": 0.603532021234423,
+        "Tanzania": 0.7556619781690023,
+        "Uganda": 0.680932939705608
+      },
       "bankable_bar_source": "oof_5fold",
       "artifacts": [
         "model_a_africa.joblib",
