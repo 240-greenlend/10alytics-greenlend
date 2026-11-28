@@ -236,3 +236,10 @@ def test_bar_follows_the_country(svc):
     if svc.bar_policy == "per_country":
         assert set(svc.bankable_bar_by_country) == set(schemas.COUNTRIES)
         assert len({svc.bar_for(c) for c in schemas.COUNTRIES}) > 1
+
+
+def test_explain_is_real_after_step7(svc):
+    assert svc.health()["stubs"] == []
+    r = svc.explain(PROFILE)
+    assert r["source"] == "template"
+    assert r["positives"] and "placeholder" not in r["text"].lower()

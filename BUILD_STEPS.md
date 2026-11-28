@@ -244,7 +244,15 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
 
 ✅ **Done when:** X% is plausible overall and per country (not 0% and not 90%), `priority_cohorts.parquet` passes `check_table`, and the share of people in suppressed cohorts is reported.
 
-### Step 7 — SHAP + template explanations (`src/greenlend/explain.py`)
+### Step 7 — SHAP + template explanations (`src/greenlend/explain.py`) ✅ Done 2026-11-28
+
+> **Done:** `Explainer(pipe)` (TreeExplainer rebuilt at startup; a LogReg winner is explained with coef × value) → per-feature log-odds, which add up exactly to the model's raw score (tested). Top 3 ± reasons with |impact| ≥ 0.05; phrases for every category value. `service.explain()` is real (`source: "template"`, `stubs == []`), about 7 ms per profile after a ~3 s startup. `make priority` precomputes `explanation_text` for the local list. Tests: `tests/test_explain.py`.
+>
+> **Changes vs the plan below:**
+> - Wording is "Signals that raise the score: … Main barriers: …", not "Prioritised because…" (LIMITS B3: correlation, not cause).
+> - `country` is never listed as a reason. It is market context, and the bar is already per country.
+> - If score and bar round to the same number, both are shown with one decimal (e.g. "82.3 … bar (82.4)").
+> - The local list uses the deployed model's SHAP reasons with the person's out-of-fold score. Reasons and score come from slightly different models; that is acceptable for a local demo list.
 1. `explainer = shap.TreeExplainer(pipe.named_steps["model"])`; get `X_t = pipe.named_steps["pre"].transform(X)`.
 2. `sv = explainer.shap_values(X_t)`. Some SHAP versions return a list for binary models; if so, take `sv[1]`.
 3. **Map one-hot columns back to the original features** by summing the SHAP values of every column whose name starts with `cat__{feature}_`. You get one value per original feature.

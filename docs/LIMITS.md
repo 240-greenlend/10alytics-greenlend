@@ -253,7 +253,10 @@ For the presenter and anyone answering judges' questions. Each limit has:
 
 ### E2. Template explanations
 - **Say:** "Explanations come from the model's SHAP values turned into sentences by a template. An optional AI rewrite only rephrases them."
+- **How:** the top 3 features pushing the score up and the top 3 pushing it down (SHAP, summed per original feature; they add up exactly to the model's score). They are phrased as "signals that raise / lower the score", never "because".
+- **Left out on purpose:** country (market context; the bar is already per country), and urban/rural for Tanzania (inverted flag, A2).
 - **Limit:** the wording is simple. Without the LLM it can sound repetitive, but it never invents a reason that isn't in the SHAP output.
+- **Limit:** SHAP shows what the *model* relies on, not what causes account ownership (B3). "Has no mobile phone" as a barrier doesn't mean a phone alone opens an account.
 
 ---
 
