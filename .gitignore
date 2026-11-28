@@ -15,3 +15,6 @@ artifacts/decisions.sqlite
 
 # OS
 .DS_Store
+
+# Raw data stays local only (see README for download links)
+dataset/
