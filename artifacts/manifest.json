@@ -39,9 +39,9 @@
   },
   "models": {
     "africa": {
-      "model_version": "africa-2026-11-28-fed5034",
-      "trained_at": "2026-11-28T12:48:40+00:00",
-      "git_commit": "fed5034",
+      "model_version": "africa-2026-11-28-cfc1151",
+      "trained_at": "2026-11-28T13:02:32+00:00",
+      "git_commit": "cfc1151",
       "trained_on": [
         "dataset/Financial_Inclusion_in_Africa_Train.csv"
       ],
