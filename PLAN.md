@@ -384,6 +384,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 | Deadline is 30 Nov (~36h) | Deploy A-Africa on day 2 morning; enforce the cut rule |
 | Feature leakage inflates metrics | Follow the feature policy in §2.2; review feature lists before training |
 | Zindi data is 2016–18 | State it; use A-Global (2024) as the up-to-date cross-check |
+| Zindi codings differ by country (EDA): Tanzania urban/rural looks inverted; `job_type` categories missing in TZ/UG | Keep `country` as a feature so trees learn the interactions; no hand-fixing; skip TZ location in explanations; per-country job map for Findex harmonisation; document in MODEL_CARD |
 | Zindi test file has no labels | CV + holdout on Train only |
 | ES microdata not approved | B-2 country 2×2 from published aggregates, stated openly |
 | Published green aggregates are thin | Reduced Green Score from what exists; list the countries covered; call it a proxy |

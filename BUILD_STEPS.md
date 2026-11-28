@@ -83,6 +83,7 @@ artifacts/decisions.sqlite
 
 ```bash
 pip install -r requirements.txt && pip install -e .
+pip install -r requirements-dev.txt          # notebooks only: matplotlib, jupyterlab, nbconvert
 git add . && git commit -m "Project skeleton"
 # create the GitHub repo and push
 ```
@@ -151,12 +152,21 @@ Check the real values against these lists in a notebook cell: `df[col].unique()`
 - Age distribution by account status.
 - Save 2–3 charts to `docs/` for the slides (e.g. "account rate by education").
 
+- **Data policy:** print aggregates only, never `df.head()` or `df.sample()`, so the saved outputs are safe to commit.
+
 ✅ **Done when:** 3 slide-ready charts plus 3 written observations.
+
+> **Done (2026-11-28):** `notebooks/01_eda_zindi.ipynb`; charts `docs/eda_account_by_{education,job,country_location}.png`. Key findings that change later steps:
+> - Tanzania's urban/rural flag looks inverted.
+> - `job_type` is coded differently per country (TZ/UG have no farming or government jobs).
+> - The gender gap of 8.3 pts persists within every education level.
+>
+> See the notebook's "Implications" table.
 
 ### Step 5 — Baseline + LightGBM (`src/greenlend/train_a.py`)
 ```python
 pre = ColumnTransformer([
-    ("cat", OneHotEncoder(handle_unknown="ignore"), CAT_FEATURES),
+    ("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=30), CAT_FEATURES),   # rare levels → "infrequent" (EDA §5)
     ("num", "passthrough", NUM_FEATURES),
 ])
 logreg = Pipeline([("pre", pre), ("model", LogisticRegression(max_iter=2000, class_weight="balanced"))])
@@ -236,6 +246,7 @@ PHRASES = {
 }
 ```
 5. Text: *"Prioritised because the person {top 3 positive}. Main barriers: {top 3 negative}. Suggested product: {product}."*
+   - **Tanzania:** its urban/rural flag looks inverted (EDA §3b), so never phrase `location_type` as a reason for TZ profiles. Skip it in the template and use the next feature.
 6. Product rules (simple, ordered, first match wins):
    - phone + no account → **mobile-money wallet / savings**
    - self-employed or farming → **micro-loan / agri input loan**
