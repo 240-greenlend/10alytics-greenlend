@@ -40,14 +40,19 @@ make check-data          # or: python scripts/check_data.py
 
 ### What is and isn't in git
 
-| Path | In git? | Contents |
-|---|---|---|
-| `dataset/` | ❌ | Raw downloads |
-| `data/processed/` | ❌ | Cleaned row-level tables; rebuild with `make etl` |
-| `artifacts/*.joblib` | ✅ | Trained model pipelines and explainers (no training rows) |
-| `artifacts/*.json` | ✅ | `manifest.json` (data hashes, model versions), `metrics.json` |
-| `artifacts/green_matrix_country.parquet` | ✅ | Country-level aggregates only |
-| other `artifacts/*` (e.g. `priority_list.parquet`) | ❌ | Row-level outputs; rebuild with `make pipeline` |
+Rules: no raw or row-level data in git, an explicit allow-list for `artifacts/` (see `.gitignore`), every committed table has a `data_source` column, and cohorts with fewer than 20 people are suppressed. [`tests/test_data_policy.py`](tests/test_data_policy.py) enforces this on every git-tracked parquet.
+
+| Path | In git? | Contents | `data_source` → source above |
+|---|---|---|---|
+| `dataset/` | ❌ | Raw downloads | — |
+| `data/processed/` | ❌ | Cleaned row-level tables; rebuild with `make etl` | — |
+| `artifacts/model_a_*.joblib` | ✅ | Trained model pipelines (no training rows; SHAP explainer rebuilt at startup) | Zindi / Findex microdata |
+| `artifacts/*.json` | ✅ | `manifest.json` (data hashes, model versions), `metrics.json` | — |
+| `artifacts/priority_cohorts.parquet` | ✅ | Unbanked cohorts (country × location × phone × job), n ≥ 20 | `zindi_financial_inclusion_africa` → Zindi |
+| `artifacts/country_clusters.parquet` | ✅ | Country-level clusters | `worldbank_findex_2025_country` + `imf_fas` → Findex country-level, IMF FAS |
+| `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green | `es_aggregates` → Enterprise Surveys (pending) |
+| `artifacts/priority_list.parquet` | ❌ | Per-person list, local runs only | — |
+| `artifacts/decisions.sqlite` | ❌ | Accept / Edit / Reject log | — |
 
 ## Common commands
 

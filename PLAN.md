@@ -47,6 +47,7 @@ All raw files live in `dataset/` and stay local. **No raw or row-level data is c
 - **Audit only:** `gender_of_respondent`. **Dropped:** `uniqueid`. `year` duplicates `country`, so drop it or keep it, but don't count it as a signal.
 - **Evaluation:** only Train has labels. Use stratified 5-fold CV on Train (stratify on `bank_account` × `country`) plus a held-out 20% for the final report. Test can only be used as an unlabelled scoring pool or a Zindi leaderboard submission.
 - **Priority list:** score with **out-of-fold** predictions. In-sample scores would overfit. Keep `bank_account = No` and OOF score ≥ **the median OOF score of people who do have an account** ("looks at least as bankable as a typical account holder"), ranked per country. Don't use "top decile of the unbanked": that makes X% = 10% by construction.
+- **Priority cohorts (what gets deployed):** group the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level`). Each cohort gets `n_unbanked`, `pct_look_bankable`, `avg_score`, `suggested_product`, `representative_profile` and `data_source`. Cohorts with fewer than 20 people are suppressed. The per-person list stays local (decision in §9 Q6).
 
 ### 2.2 A-Global (Findex) — harmonised features
 Findex doesn't have every Zindi column, so A-Global is a separate model trained on shared concepts:
@@ -173,14 +174,14 @@ flowchart TB
   end
 
   subgraph ART["④ artifacts/ · allow-listed files committed"]
-    M[model_*.joblib<br/>sklearn Pipeline + SHAP explainer]
+    M[model_a_*.joblib<br/>sklearn Pipeline · explainer rebuilt at startup]
     J[metrics.json · manifest.json]
-    L[green_matrix_country.parquet ✓<br/>priority_list · country_clusters: local only]
+    L[priority_cohorts · country_clusters · green_matrix_country .parquet<br/>aggregates only · per-person list stays local]
   end
 
   subgraph API["⑤ FastAPI · Render"]
     S[/score · /explain/]
-    R[/priority · /firms/matrix · /countries/]
+    R[/cohorts · /presets · /firms/matrix · /countries/]
     D[/decisions · /health/]
     X[Explainer<br/>template ✓ · LLM optional]
   end
@@ -215,14 +216,14 @@ flowchart TB
 | ① Sources | `dataset/` locally | Raw files, untouched | Get committed |
 | ② ETL | Laptop | Load, Pandera-validate, clean missing codes, harmonise Zindi↔Findex, write parquet | Contain modelling logic |
 | ③ Offline jobs | Laptop / `make pipeline` | Train, evaluate, explain, score everyone (out-of-fold), cluster, compute B | Run on the server |
-| ④ Artifacts | Git repo (allow-list) | Models, explainers, `metrics.json`, `manifest.json` (data hashes + model versions), country-level green matrix | Hold raw or row-level data |
+| ④ Artifacts | Git repo (explicit allow-list) | `model_a_*.joblib`, `metrics.json`, `manifest.json` (data hashes + model versions), aggregate tables: priority cohorts (n ≥ 20), country clusters, country green matrix | Hold raw or row-level data |
 | ⑤ API | Render (free tier) | Thin wrapper over `greenlend.service`: validate input, call the service, log decisions | Train, read `dataset/`, or hold its own scoring logic |
 | ⑥ UI | Streamlit Cloud | Forms, filters, charts, Accept/Edit/Reject; calls the API first, then falls back to `greenlend.service` in-process | Duplicate scoring logic (it imports the same service) |
 
 ### 3.3 Key design rules
 1. **One preprocessing object.** Encoding lives inside a saved sklearn `Pipeline(ColumnTransformer → model)`. Training and the API use the same object, so the encoding at serving time always matches training.
 2. **Schemas from one source.** Category lists in `schemas.py` feed both Pandera (data) and Pydantic (API `Literal[...]` fields). An unknown category in a request returns 422 instead of a silent wrong score.
-3. **Online vs precomputed.** Only `/score` and `/explain` compute per request (milliseconds with LightGBM + TreeExplainer). The priority list, Green matrix and clusters are precomputed parquet files filtered in memory.
+3. **Online vs precomputed.** Only `/score` and `/explain` compute per request (milliseconds with LightGBM + TreeExplainer). Priority cohorts, the Green matrix and clusters are precomputed aggregate parquet files filtered in memory. Clicking a cohort scores its `representative_profile` live through `/explain`.
 4. **Provenance everywhere.** `manifest.json` records model version, training date, data files + hashes and metrics. Every API response carries `model_version` and `data_source`, and the UI shows them in a footer or banner. This is what keeps synthetic data labelled.
 5. **Explanation fallback chain.** `/explain` always builds the template text first. If `LLM_ENABLED` is set and the call returns within ~3 s, it rewrites that text; otherwise the template is returned with `source:"template"`. The demo never depends on the LLM.
 6. **Human in the loop.** `POST /decisions {profile_id, decision, edited_text, officer}` appends to SQLite. Render's disk is temporary, so also offer a CSV download in the UI. That's enough for a demo, and the pitch can describe a proper store as the scale path.
@@ -287,21 +288,25 @@ The same API can be embedded in a lending app. Add auth, a Postgres decision sto
 ├── src/greenlend/
 │   ├── etl_zindi.py  etl_findex.py  etl_fas.py  etl_es.py
 │   ├── schemas.py        Pandera (data) + Pydantic (API)
-│   ├── train_a.py        LogReg + LightGBM, CV, metrics, fairness, OOF priority list
+│   ├── train_a.py        LogReg + LightGBM, CV, metrics, fairness, OOF scores → priority cohorts
+│   ├── data_policy.py    check_table(): no person-level columns, data_source, cohorts ≥ 20
+│   ├── presets.py        hand-made "Amina's customers" sample profiles
 │   ├── explain.py        SHAP → template sentences (+ optional LLM)
 │   ├── green.py          Finance Gap, Green Score, PCA, sensitivity, quadrants (firm or country)
 │   ├── synth_firms.py    schema-faithful synthetic sample generator (labelled)
 │   ├── countries.py      k-means + cluster naming
-│   ├── service.py        GreenLendService: score, explain, priority (used by API and UI fallback)
+│   ├── service.py        GreenLendService: score, explain, cohorts, presets (used by API and UI fallback)
 │   └── api.py            thin FastAPI wrapper over service.py
 ├── app/              Home.py + pages/1_Score_a_Profile.py, 2_Priority_Portfolio.py, 3_Country_Lens.py
-├── artifacts/        model_a_africa.joblib  model_a_global.joblib  explainers  metrics.json
-│                     priority_list.parquet  country_clusters.parquet  green_matrix_country.parquet
-├── tests/            test_etl.py  test_api.py
+├── artifacts/        committed: model_a_africa.joblib  model_a_global.joblib  manifest.json  metrics.json
+│                                priority_cohorts.parquet  country_clusters.parquet  green_matrix_country.parquet
+│                     local only: priority_list.parquet  decisions.sqlite
+├── scripts/          check_data.py (sha256 vs manifest)
+├── tests/            test_schemas.py  test_etl.py  test_check_data.py  test_data_policy.py  test_api.py
 └── docs/             architecture.png
 ```
 
-**Data policy:** `dataset/` and `data/processed/` are gitignored. In `artifacts/`, only `*.joblib`, `*.json` and `green_matrix_country.parquet` are committed (allow-list in `.gitignore`). `priority_list.parquet` stores `inclusion_score`, `explanation_text` and `suggested_product`, not raw features, and stays local. No Git LFS.
+**Data policy:** `dataset/` and `data/processed/` are gitignored. `artifacts/` uses an explicit allow-list in `.gitignore`: `model_a_*.joblib`, `*.json`, `green_matrix_country.parquet`, `country_clusters.parquet`, `priority_cohorts.parquet`. Every committed table has a `data_source` column. `tests/test_data_policy.py` reads every git-tracked parquet and fails on person-level columns or cohorts under 20 people. The per-person `priority_list.parquet` (score, explanation and product, no raw features) stays local. No Git LFS.
 
 ---
 
@@ -312,7 +317,7 @@ Fill in owners at kickoff.
 | # | Workstream | Owner | Tasks | Output |
 |---|---|---|---|---|
 | 1 | **ETL** | | Zindi, Findex and FAS loaders + Pandera schemas → parquet; Zindi↔Findex harmonisation map | Parquet + `test_etl.py` |
-| 2 | **A-Africa** | | LogReg baseline → LightGBM (class weights) → CV PR-AUC, ROC-AUC, recall@top-10% → fairness by gender × location → SHAP → OOF priority list | Artifacts, **X%** statistic |
+| 2 | **A-Africa** | | LogReg baseline → LightGBM (class weights) → CV PR-AUC, ROC-AUC, recall@top-10% → fairness by gender × location → SHAP → OOF scores → priority cohorts (n ≥ 20) + local per-person list | Artifacts, **X%** statistic |
 | 3 | **A-Global** | | Same pipeline on Findex harmonised features with `wgt`; global + by-region + Kenya metrics; Kenya driver comparison | `model_a_global`, comparison chart |
 | 4 | **Explanations** | | Top-3 positive / top-3 negative SHAP → phrase map → sentence + product rule (phone, no account → mobile-money wallet; self-employed → micro-loan) | `explain()` |
 | 5 | **B (Green)** | | Kickoff: check ES microdata and published green aggregates → B-2 country 2×2 → (B-1 if data arrives) → B-3 synthetic generator from the dictionary | `green_matrix_country.parquet`, **Y%** statistic |
@@ -330,9 +335,11 @@ POST /explain  same body → {positives, negatives, text, suggested_product, sou
 GET  /firms/matrix?level=country|firm
            →   [{id, name, finance_gap, green_score, quadrant, data_source:"es_aggregates"|"es_microdata"|"synthetic_sample"}]
 GET  /countries → [{iso3, cluster, cluster_name, account_pct, mobile_money_pct, gender_gap, branches_100k, agents_100k, fas_year}]
-GET  /priority?country=&gender=&location=&limit=50
-           →   [{profile_id, country, score, top_reasons, suggested_product}]   (out-of-fold scores, account = No)
-POST /decisions {profile_id, decision:"accept"|"edit"|"reject", edited_text?, officer?} → {id, saved_at}
+GET  /cohorts?country=&location=&phone=&job=&limit=50
+           →   [{cohort_id, country, location_type, cellphone_access, job_type, n_unbanked (≥ 20), pct_look_bankable,
+                 avg_score, suggested_product, representative_profile, data_source}]   (no per-person endpoint)
+GET  /presets  → [{name, story, profile}]   ("Amina's customers", hand-made)
+POST /decisions {subject_id (preset or cohort id), decision:"accept"|"edit"|"reject", edited_text?, officer?} → {id, saved_at}
 GET  /health   → {status, model_versions, artifact_hash}
 ```
 
@@ -361,7 +368,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 - [ ] Public UI URL + API URL open on a phone
 - [ ] `pytest` passes (ETL schemas, `/score` happy path + bad input → 422)
 - [ ] `metrics.json`: CV and holdout PR-AUC, ROC-AUC, recall@k for LogReg vs LightGBM (Africa; Global if done), plus fairness table
-- [ ] Priority list built from out-of-fold scores
+- [ ] Priority cohorts built from out-of-fold scores; cohorts under 20 suppressed; `tests/test_data_policy.py` passes
 - [ ] Every API response and UI chart shows its `data_source`; synthetic data carries a visible banner
 - [ ] README: setup, "Get the data" (sources, paths, dates, `make check-data`), architecture diagram, demo links
 - [ ] MODEL_CARD.md: data (incl. 2016–18 vs 2024 gap, 4-country scope), intended use (decision support only), metrics, fairness, limits, synthetic-data note
@@ -393,7 +400,11 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 3. Owners for workstreams 1–10, and who presents.
 4. Findex codebook: phone-ownership variable in `con*`, and missing-value codes.
 5. Enterprise Surveys: microdata status; which green indicators are published as country aggregates; exact codes and options for `ge7b`, `ge8b` and the finance items in the chosen survey round.
-6. **Priority list on the deployed app.** `priority_list.parquet` is row-level, so it is not in git, and Render / Streamlit Cloud only see what is in git. Options:
-   - (a) The deployed "Priority Portfolio" shows only aggregates committed as JSON (X% by country, gender and location, plus score histograms), together with live scoring. The ranked list of individuals is shown only in local runs and the demo video.
-   - (b) Host the file privately and load it at startup from a secret URL (env var).
-   - (c) Explicitly decide that a de-identified list (no `profile_id`, only score, explanation and product) may be committed. That needs a change to the data policy.
+6. ✅ **Decided (2026-11-28): option (a), with a cohort view instead of a per-person list.**
+   - No per-person priority list is deployed. The full list stays local-only and appears in the demo video.
+   - `artifacts/priority_cohorts.parquet` (committed) groups the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level` instead of `job_type`). Columns: `n_unbanked`, `pct_look_bankable` (X%), `avg_score`, `suggested_product`, `representative_profile` (mode of each categorical feature, rounded median of numeric ones), `data_source`. Cohorts with fewer than 20 people are suppressed.
+   - Priority Portfolio shows the cohort table with filters. Clicking a cohort sends its `representative_profile` to `/explain` and shows the live score and SHAP explanation, so the page stays interactive when deployed.
+   - Score a Profile gets 3–5 hand-made presets ("Amina's customers") for one-click tries.
+   - `country_clusters.parquet` is committed too: it is country-level and comes from published Findex and FAS indicators.
+   - Enforcement: an explicit `.gitignore` allow-list plus `tests/test_data_policy.py`.
+   - **Pitch framing:** loan officers pick customer *segments* for outreach campaigns; they don't call individual survey respondents.

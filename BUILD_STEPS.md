@@ -5,12 +5,12 @@ The steps follow the order of [PLAN.md](PLAN.md): **Must → Should → Nice**. 
 | Phase | Steps | Goal |
 |---|---|---|
 | 0 · Setup | 0–1 | Everyone can run the repo |
-| 1 · Must-have (A-Africa) | 2–11 | Deployed demo: score a profile + priority list |
+| 1 · Must-have (A-Africa) | 2–11 | Deployed demo: score a profile + priority cohorts |
 | 2 · Should-have | 12–14 | Green 2×2 (country), A-Global, fairness in the UI |
 | 3 · Nice-to-have | 15–17 | Country Lens map, synthetic firm demo, LLM |
 | 4 · Ship | 18–20 | Docs, pitch, submit |
 
-> 🔒 **Data policy:** no raw or row-level data in git. `dataset/` and `data/processed/` are gitignored. Only allow-listed `artifacts/` are committed: `*.joblib`, `*.json`, `green_matrix_country.parquet`. No Git LFS. Run `make check-data` after downloading (README → "Get the data").
+> 🔒 **Data policy:** no raw or row-level data in git. `dataset/` and `data/processed/` are gitignored. `artifacts/` uses an explicit allow-list: `model_a_*.joblib`, `*.json`, `green_matrix_country.parquet`, `country_clusters.parquet`, `priority_cohorts.parquet`. Every committed table has a `data_source` column, and cohorts with fewer than 20 people are suppressed. `tests/test_data_policy.py` enforces this. Before writing a committed table, call `greenlend.data_policy.check_table()`. No Git LFS. Run `make check-data` after downloading (README → "Get the data").
 
 > ⏱ **Cut-rule checkpoint after Step 11.** If it isn't done by ~70% of build time, skip to Step 18.
 
@@ -196,14 +196,30 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
 
 ✅ **Done when:** LightGBM beats LogReg on PR-AUC (or you can explain why not), `bankable_bar` is saved, and the fairness table is computed at `bankable_bar`.
 
-### Step 6 — Out-of-fold scores + priority list (in `train_a.py`)
+### Step 6 — Out-of-fold scores, priority list (local) + priority cohorts (deployed) (in `train_a.py`)
 1. Run `cross_val_predict(lgbm, X_all, y_all, cv=5, method="predict_proba")[:, 1]` over **all of Train**. Every person then gets a score from a model that never saw them.
 2. **Reuse `bankable_bar` from Step 5.** Don't recompute it here, so the list, the fairness table and the API all use the same bar.
-3. Priority list: `y == 0` and `oof >= bankable_bar`, sorted by `inclusion_score` within each country.
-4. **X% = len(priority) / len(y == 0)** → this is the "share of the unbanked who look bankable" statistic. Also compute it per country.
-5. Save `artifacts/priority_list.parquet` with `profile_id`, `country`, `gender`, `location`, `inclusion_score`, **`explanation_text`** and **`suggested_product`**. **No raw feature columns:** the explanation is precomputed offline in Step 7, so serving never needs the person's raw answers. This file is row-level, so it is **gitignored** (see the open question in PLAN.md §9).
+3. Flag people who "look bankable": `y == 0` and `oof >= bankable_bar`.
+4. **X% = flagged / len(y == 0)** → the "share of the unbanked who look bankable" statistic. Also compute it per country.
+5. **Per-person list (local only, never deployed):** `artifacts/priority_list.parquet` with `profile_id`, `country`, `gender`, `location`, `inclusion_score`, `explanation_text`, `suggested_product`, sorted by score within each country. No raw feature columns. It is gitignored and used only in local runs and the demo video.
+6. **Priority cohorts (committed, deployed):** `artifacts/priority_cohorts.parquet`. Group the **unbanked** by `country × location_type × cellphone_access × job_type`. If too many cohorts get suppressed, use `education_level` instead of `job_type`; pick one and note it in `metrics.json`. One row per cohort:
 
-✅ **Done when:** X% is computed overall and per country, and it looks plausible (not 0% and not 90%).
+   | Column | Meaning |
+   |---|---|
+   | `cohort_id` | e.g. `KE-Rural-Yes-Self_employed` |
+   | `country`, `location_type`, `cellphone_access`, `job_type` | cohort keys |
+   | `n_unbanked` | unbanked people in the cohort |
+   | `pct_look_bankable` | X% inside the cohort (share with `oof >= bankable_bar`) |
+   | `avg_score` | mean `inclusion_score` |
+   | `suggested_product` | product rule (Step 7) applied to `representative_profile` |
+   | `representative_profile` | JSON string with one value per model feature: **mode** for categorical features, **rounded median** for `age_of_respondent` / `household_size`. It's a typical profile, not a real person. |
+   | `data_source` | `"zindi_financial_inclusion_africa"` |
+
+   - **Suppress every cohort with `n_unbanked < 20`** (drop the row) and record how many people were suppressed.
+   - Before writing, assert `check_table(cohorts) == []`.
+   - Rank cohorts by `pct_look_bankable × n_unbanked` (estimated reachable people) for the default sort.
+
+✅ **Done when:** X% is plausible overall and per country (not 0% and not 90%), `priority_cohorts.parquet` passes `check_table`, and the share of people in suppressed cohorts is reported.
 
 ### Step 7 — SHAP + template explanations (`src/greenlend/explain.py`)
 1. `explainer = shap.TreeExplainer(pipe.named_steps["model"])`; get `X_t = pipe.named_steps["pre"].transform(X)`.
@@ -225,8 +241,8 @@ PHRASES = {
    - self-employed or farming → **micro-loan / agri input loan**
    - formally employed → **basic bank account + salary account**
    - otherwise → **group savings (chama) onboarding**
-7. Save the explainer with joblib, or rebuild it at API startup (it's cheap for trees). Use `TreeExplainer` **without background data** (`feature_perturbation="tree_path_dependent"`), so the saved file contains no training rows.
-8. **Precompute explanations for the priority list.** Run `explain()` over every priority row and store only `explanation_text` and `suggested_product` in `priority_list.parquet` (Step 6.5). Then drop the raw features.
+7. **Rebuild the explainer at service startup** from the saved model: `TreeExplainer(model)` with no background data (`feature_perturbation="tree_path_dependent"`). It's cheap for trees, and it means no explainer file needs committing (the allow-list only admits `model_a_*.joblib`).
+8. **Precompute explanations** for the local per-person list (Step 6.5): store only `explanation_text` and `suggested_product`, then drop the raw features. Cohorts don't store explanations, because the UI explains their `representative_profile` live.
 
 ✅ **Done when:** `explain(profile)` returns `{positives, negatives, text, suggested_product}` for 5 hand-picked profiles, and the sentences read naturally.
 
@@ -234,6 +250,7 @@ PHRASES = {
 Save to `artifacts/`:
 - `model_a_africa.joblib`: the whole `Pipeline`
 - `metrics.json`
+- `priority_cohorts.parquet` (committed, passes `check_table`)
 - `priority_list.parquet` (local only, gitignored)
 - `manifest.json`: **already exists**, and its `data` section holds the sha256 of every raw file (checked by `scripts/check_data.py`). Training must **merge** into the `models` key and never overwrite the file:
 ```json
@@ -243,7 +260,7 @@ Save to `artifacts/`:
                        "score_type": "inclusion_score_uncalibrated", "bankable_bar": 0.0,
                        "artifacts": ["model_a_africa.joblib", "metrics.json"]}}}
 ```
-Commit only the allow-listed artifacts (`*.joblib`, `*.json`, `green_matrix_country.parquet`). Check with `git status --ignored artifacts/` that nothing row-level is staged, and that the total size is under ~50 MB.
+Commit only the allow-listed artifacts (see the data policy at the top). `make test` runs `tests/test_data_policy.py` over every tracked parquet. Also check that the total size is under ~50 MB.
 
 ✅ **Done when:** `make pipeline` from a clean checkout recreates every artifact.
 
@@ -251,10 +268,11 @@ Commit only the allow-listed artifacts (`*.joblib`, `*.json`, `green_matrix_coun
 **9a. `service.py`: all the logic, no web code.** Both the API and the UI (in fallback mode) import it, so they always give the same answer.
 ```python
 class GreenLendService:
-    def __init__(self, artifact_dir="artifacts"): ...      # load model, manifest, priority list once
+    def __init__(self, artifact_dir="artifacts"): ...      # load model, manifest, cohorts once; build TreeExplainer
     def score(self, profile: dict) -> dict: ...             # {inclusion_score, segment, model_version, data_source}
     def explain(self, profile: dict) -> dict: ...           # score fields + Step 7 explanation
-    def priority(self, country=None, gender=None, location=None, limit=50) -> list[dict]: ...
+    def cohorts(self, country=None, location=None, phone=None, job=None, limit=50) -> list[dict]: ...
+    def presets(self) -> list[dict]: ...                    # "Amina's customers" sample profiles
     def health(self) -> dict: ...
 
 @functools.lru_cache
@@ -269,7 +287,8 @@ def get_service() -> GreenLendService: ...
    - `GET /health` → `{status, model_versions, artifact_hash}`
    - `POST /score` → `{inclusion_score, score_type: "ranking_score", segment, model_version, data_source}`
    - `POST /explain` → the score fields plus the explanation, with `source: "template"`
-   - `GET /priority?country=&gender=&location=&limit=50`
+   - `GET /cohorts?country=&location=&phone=&job=&limit=50` → rows of `priority_cohorts.parquet` (no per-person endpoint exists)
+   - `GET /presets` → the hand-made sample profiles
    - `POST /decisions` → append to SQLite `artifacts/decisions.sqlite` (gitignored)
 4. Add CORS middleware (allow all origins; fine for the demo).
 
@@ -279,7 +298,8 @@ def get_service() -> GreenLendService: ...
 - `service.score(p)` equals the `/score` response for the same profile (API and fallback agree)
 - `job_type: "Astronaut"` returns 422
 - a request that includes gender is ignored or rejected (pick one behaviour and test it)
-- `/priority?country=Kenya` returns only Kenya rows
+- `/cohorts?country=Kenya` returns only Kenya cohorts, all with `n_unbanked >= 20`
+- every `representative_profile` from `/cohorts` is accepted by `/explain` (valid `ProfileIn`)
 
 ✅ **Done when:** `make api` works, `/docs` shows every endpoint, and `make test` passes.
 
@@ -305,17 +325,26 @@ def call(method: str, **kwargs) -> tuple[dict, str]:
   - In local mode, decisions are saved only to `st.session_state` and the CSV download.
   - Validate inputs with the same Pydantic `ProfileIn` before calling the service, so local mode rejects bad input just like the API.
 - `pages/1_Score_a_Profile.py`:
+  - **"Amina's customers" presets:** 3–5 one-click buttons that fill the form. Keep them in `src/greenlend/presets.py`: **hand-made, not copied from the dataset**, each with a name and a one-line story, e.g.
+    - "Wanjiru, 34, Nairobi trader": urban, phone, self-employed, secondary education
+    - "Joseph, 52, rural farmer": rural, no phone, farming, primary education
+    - "Grace, 23, student with phone": urban, phone, no income, tertiary education
+    - "Daniel, 41, informal worker": rural, phone, informally employed
+    - "Esther, 29, salaried nurse": urban, phone, formally employed government
   - form with select boxes from `schemas.py` → `call("explain", ...)`
   - result: **"Inclusion score: 72 / 100"** with the caption *"Ranking score: higher = more like current account holders. Not a probability."* Then a segment badge, positive and negative reasons as two columns, and the suggested product
   - avoid a probability gauge or any "%" next to the score (unless the calibrated upgrade in Step 5 was done)
   - **Accept / Edit / Reject** buttons. Edit opens a `st.text_area` prefilled with the text. Each button POSTs `/decisions` and also appends to `st.session_state.decisions`, offered via `st.download_button` as CSV.
-- `pages/2_Priority_Portfolio.py`:
-  - filters for country, gender, location → GET `/priority`
+- `pages/2_Priority_Portfolio.py`: **segments for outreach campaigns, not individuals**
+  - filters for country, location, phone access, job → `call("cohorts", ...)`
   - headline metric: **"X% of the unbanked in this sample look bankable"**
-  - ranked table; clicking a row shows its explanation
+  - cohort table: keys, `n_unbanked`, `pct_look_bankable`, `avg_score` (×100), `suggested_product`, sorted by estimated reachable people
+  - **clicking a cohort** sends its `representative_profile` to `call("explain", ...)` and shows the live inclusion score and SHAP reasons, so the page stays interactive on the deployed app
+  - caption: "Cohorts with fewer than 20 people are hidden. Source: Zindi Financial Inclusion in Africa."
   - expander with the fairness table from `metrics.json` (computed at `bankable_bar`)
+  - the per-person list appears **only in local runs** (if `priority_list.parquet` exists) and is never deployed
 
-✅ **Done when:** the full demo story (score → Accept → priority list) works against the local API **and** with the API stopped (local mode).
+✅ **Done when:** the full demo story (preset → score → Accept → cohorts → click → explanation) works against the local API **and** with the API stopped (local mode).
 
 ### Step 11 — Deploy ⛳ (must-have checkpoint)
 **API on Render**
@@ -339,7 +368,7 @@ services:
 1. Create a new app from the repo with main file `app/Home.py`.
 2. Under Secrets, add `API_URL = "https://<name>.onrender.com"`.
 3. Streamlit Cloud installs from `requirements.txt`. Make sure `greenlend` can be imported, either with `-e .` as the last line of `requirements.txt` or by adding `src` to `sys.path` in `Home.py`.
-4. The local fallback runs LightGBM inside Streamlit Cloud, which is Linux. Add a `packages.txt` with `libgomp1` (the OpenMP runtime) at the repo root. The committed artifacts (model + JSON) let the UI score profiles without the API. The priority list is not committed, so see PLAN.md §9 for how the deployed app gets it.
+4. The local fallback runs LightGBM inside Streamlit Cloud, which is Linux. Add a `packages.txt` with `libgomp1` (the OpenMP runtime) at the repo root. The committed artifacts (model, JSON, `priority_cohorts.parquet`, `country_clusters.parquet`) let the UI work without the API. The per-person list is never deployed.
 
 **Verify:**
 - Open the UI on a phone over mobile data (not office Wi-Fi), score a profile and click Accept.
@@ -419,7 +448,7 @@ services:
 1. From the public ES dictionary, write the exact codes and answer options for each B variable into `src/greenlend/es_codebook.py`.
 2. Generate about 300 firms by sampling raw answers only, with fixed `random_state` and plausible correlations (e.g. larger firms are more likely to have a credit line).
 3. Run the **same** `green.py` (level="firm").
-4. Save `artifacts/firms_SYNTHETIC_sample.parquet` with `is_synthetic=True` and `data_source="synthetic_sample"`.
+4. Use `is_synthetic=True` and `data_source="synthetic_sample"`. The file is firm-level, so it is **not** in the allow-list: **generate it at service startup** with a fixed seed (no raw data is needed) instead of committing it.
 5. UI: `st.warning("Synthetic sample — schema demo only. Not real firms.")` above the chart. **No headline statistic on this view.**
 
 ✅ **Done when:** the banner is visible, and the API response carries `data_source: "synthetic_sample"`.

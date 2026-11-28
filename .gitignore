@@ -21,9 +21,11 @@ artifacts/decisions.sqlite
 dataset/
 # Derived row-level tables, regenerate with `make etl`
 data/processed/
-# Artifacts: allow-list only (models, JSON, country-level tables). No Git LFS.
+# Artifacts: explicit allow-list (models, JSON, aggregate tables). No Git LFS.
+# Enforced by tests/test_data_policy.py.
 artifacts/*
-!artifacts/.gitkeep
-!artifacts/*.joblib
+!artifacts/model_a_*.joblib
 !artifacts/*.json
 !artifacts/green_matrix_country.parquet
+!artifacts/country_clusters.parquet
+!artifacts/priority_cohorts.parquet
