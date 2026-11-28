@@ -18,3 +18,5 @@ artifacts/decisions.sqlite
 
 # Raw data stays local only (see README for download links)
 dataset/
+# Derived from dataset/, regenerate with `make etl`
+data/processed/*.parquet
