@@ -7,6 +7,9 @@ etl: check-data
 train:
 	python -m greenlend.train_a --model africa
 
+train-quick:
+	python -m greenlend.train_a --model africa --quick --out-dir /tmp/greenlend-quick
+
 pipeline: etl train
 
 api:
@@ -18,4 +21,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: check-data etl train pipeline api ui test
+.PHONY: check-data etl train train-quick pipeline api ui test

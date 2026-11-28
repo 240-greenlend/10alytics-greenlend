@@ -206,6 +206,8 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
 
 ✅ **Done when:** LightGBM beats LogReg on PR-AUC (or you can explain why not), `bankable_bar` is saved, and the fairness table is computed at `bankable_bar`.
 
+> **Code ready (2026-11-28):** `src/greenlend/train_a.py`, `tests/test_train_a.py`, `make train` / `make train-quick`. How to run it and read the results: [docs/TRAINING.md](docs/TRAINING.md).
+
 ### Step 6 — Out-of-fold scores, priority list (local) + priority cohorts (deployed) (in `train_a.py`)
 1. Run `cross_val_predict(lgbm, X_all, y_all, cv=5, method="predict_proba")[:, 1]` over **all of Train**. Every person then gets a score from a model that never saw them.
 2. **Reuse `bankable_bar` from Step 5.** Don't recompute it here, so the list, the fairness table and the API all use the same bar.
