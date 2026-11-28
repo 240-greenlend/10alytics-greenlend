@@ -1,0 +1,17 @@
+# Environment
+.venv/
+.env
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Runtime files
+artifacts/decisions.sqlite
+
+# OS
+.DS_Store

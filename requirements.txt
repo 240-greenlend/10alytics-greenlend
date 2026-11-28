@@ -1,0 +1,16 @@
+pandas>=2.2
+pyarrow
+openpyxl
+pandera>=0.20
+scikit-learn>=1.5
+lightgbm>=4.3
+shap>=0.45
+joblib
+fastapi>=0.110
+uvicorn[standard]
+pydantic>=2.6
+streamlit>=1.35
+plotly>=5.20
+requests
+httpx
+pytest
