@@ -31,7 +31,7 @@ Kickoff 29 Nov · Submission deadline **TBC at kickoff (possibly 30 Nov)** · Vo
 
 ## 2. Data
 
-All raw files live in `dataset/` (gitignored, see §4).
+All raw files live in `dataset/` and stay local. **No raw or row-level data is committed and Git LFS is not used.** The README section "Get the data" lists sources, expected paths and download dates, and `scripts/check_data.py` verifies each file's sha256 against `artifacts/manifest.json`.
 
 | Dataset | File(s) | Purpose | Facts checked |
 |---|---|---|---|
@@ -172,10 +172,10 @@ flowchart TB
     C[countries.py<br/>k-means on Findex + FAS]
   end
 
-  subgraph ART["④ artifacts/ · committed, versioned"]
+  subgraph ART["④ artifacts/ · allow-listed files committed"]
     M[model_*.joblib<br/>sklearn Pipeline + SHAP explainer]
     J[metrics.json · manifest.json]
-    L[priority_list · green_matrix · country_clusters .parquet]
+    L[green_matrix_country.parquet ✓<br/>priority_list · country_clusters: local only]
   end
 
   subgraph API["⑤ FastAPI · Render"]
@@ -215,7 +215,7 @@ flowchart TB
 | ① Sources | `dataset/` locally | Raw files, untouched | Get committed |
 | ② ETL | Laptop | Load, Pandera-validate, clean missing codes, harmonise Zindi↔Findex, write parquet | Contain modelling logic |
 | ③ Offline jobs | Laptop / `make pipeline` | Train, evaluate, explain, score everyone (out-of-fold), cluster, compute B | Run on the server |
-| ④ Artifacts | Git repo | Models, explainers, precomputed tables, `metrics.json`, `manifest.json` | Hold raw data |
+| ④ Artifacts | Git repo (allow-list) | Models, explainers, `metrics.json`, `manifest.json` (data hashes + model versions), country-level green matrix | Hold raw or row-level data |
 | ⑤ API | Render (free tier) | Thin wrapper over `greenlend.service`: validate input, call the service, log decisions | Train, read `dataset/`, or hold its own scoring logic |
 | ⑥ UI | Streamlit Cloud | Forms, filters, charts, Accept/Edit/Reject; calls the API first, then falls back to `greenlend.service` in-process | Duplicate scoring logic (it imports the same service) |
 
@@ -262,7 +262,7 @@ sequenceDiagram
 |---|---|---|
 | API | Render web service (`uvicorn greenlend.api:app`) | `render.yaml`; env `LLM_ENABLED`, `LLM_API_KEY` (secret), `ARTIFACT_DIR` |
 | UI | Streamlit Cloud (`app/Home.py`) | Secret `API_URL` |
-| Artifacts | Shipped in the repo, so a deploy is a `git push` | Keep the total under ~50 MB |
+| Artifacts | Allow-listed files shipped in the repo: `*.joblib`, `*.json`, `green_matrix_country.parquet` | Keep the total under ~50 MB; no LFS |
 
 **Demo safety:**
 - Render's free tier sleeps when idle, so call `/health` 2 minutes before presenting.
@@ -281,7 +281,7 @@ The same API can be embedded in a lending app. Add auth, a Postgres decision sto
 ```
 10alytics-greenlend/
 ├── PLAN.md  README.md  MODEL_CARD.md  requirements.txt  render.yaml  .gitignore
-├── dataset/          raw inputs (gitignored; README lists download links)
+├── dataset/          raw inputs (gitignored; README "Get the data" + scripts/check_data.py)
 ├── data/processed/   zindi_clean.parquet  findex_clean.parquet  country_features.parquet
 ├── notebooks/        01_eda_zindi  02_model_a_africa  03_model_a_global  04_country_lens  05_green
 ├── src/greenlend/
@@ -301,7 +301,7 @@ The same API can be embedded in a lending app. Add auth, a Postgres decision sto
 └── docs/             architecture.png
 ```
 
-The Findex microdata (50 MB) is too large to commit comfortably. Gitignore `dataset/`, commit only processed parquet files under ~10 MB, and put download steps in the README.
+**Data policy:** `dataset/` and `data/processed/` are gitignored. In `artifacts/`, only `*.joblib`, `*.json` and `green_matrix_country.parquet` are committed (allow-list in `.gitignore`). `priority_list.parquet` stores `inclusion_score`, `explanation_text` and `suggested_product`, not raw features, and stays local. No Git LFS.
 
 ---
 
@@ -363,7 +363,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 - [ ] `metrics.json`: CV and holdout PR-AUC, ROC-AUC, recall@k for LogReg vs LightGBM (Africa; Global if done), plus fairness table
 - [ ] Priority list built from out-of-fold scores
 - [ ] Every API response and UI chart shows its `data_source`; synthetic data carries a visible banner
-- [ ] README: setup, dataset download links, architecture diagram, demo links
+- [ ] README: setup, "Get the data" (sources, paths, dates, `make check-data`), architecture diagram, demo links
 - [ ] MODEL_CARD.md: data (incl. 2016–18 vs 2024 gap, 4-country scope), intended use (decision support only), metrics, fairness, limits, synthetic-data note
 - [ ] 8–10 slides, 2–3 min video, voting blurb with X% and Y% from real data
 - [ ] Template explanations work with the LLM switched off
@@ -393,3 +393,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 3. Owners for workstreams 1–10, and who presents.
 4. Findex codebook: phone-ownership variable in `con*`, and missing-value codes.
 5. Enterprise Surveys: microdata status; which green indicators are published as country aggregates; exact codes and options for `ge7b`, `ge8b` and the finance items in the chosen survey round.
+6. **Priority list on the deployed app.** `priority_list.parquet` is row-level, so it is not in git, and Render / Streamlit Cloud only see what is in git. Options:
+   - (a) The deployed "Priority Portfolio" shows only aggregates committed as JSON (X% by country, gender and location, plus score histograms), together with live scoring. The ranked list of individuals is shown only in local runs and the demo video.
+   - (b) Host the file privately and load it at startup from a secret URL (env var).
+   - (c) Explicitly decide that a de-identified list (no `profile_id`, only score, explanation and product) may be committed. That needs a change to the data policy.

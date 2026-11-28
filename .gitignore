@@ -16,7 +16,14 @@ artifacts/decisions.sqlite
 # OS
 .DS_Store
 
-# Raw data stays local only (see README for download links)
+# ---- Data policy: no raw or row-level data in git (see README "Get the data") ----
+# Raw downloads
 dataset/
-# Derived from dataset/, regenerate with `make etl`
-data/processed/*.parquet
+# Derived row-level tables, regenerate with `make etl`
+data/processed/
+# Artifacts: allow-list only (models, JSON, country-level tables). No Git LFS.
+artifacts/*
+!artifacts/.gitkeep
+!artifacts/*.joblib
+!artifacts/*.json
+!artifacts/green_matrix_country.parquet

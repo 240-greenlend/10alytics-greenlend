@@ -10,6 +10,8 @@ The steps follow the order of [PLAN.md](PLAN.md): **Must → Should → Nice**. 
 | 3 · Nice-to-have | 15–17 | Country Lens map, synthetic firm demo, LLM |
 | 4 · Ship | 18–20 | Docs, pitch, submit |
 
+> 🔒 **Data policy:** no raw or row-level data in git. `dataset/` and `data/processed/` are gitignored. Only allow-listed `artifacts/` are committed: `*.joblib`, `*.json`, `green_matrix_country.parquet`. No Git LFS. Run `make check-data` after downloading (README → "Get the data").
+
 > ⏱ **Cut-rule checkpoint after Step 11.** If it isn't done by ~70% of build time, skip to Step 18.
 
 ### Three rules that apply to every step
@@ -199,7 +201,7 @@ lgbm   = Pipeline([("pre", pre), ("model", LGBMClassifier(
 2. **Reuse `bankable_bar` from Step 5.** Don't recompute it here, so the list, the fairness table and the API all use the same bar.
 3. Priority list: `y == 0` and `oof >= bankable_bar`, sorted by `inclusion_score` within each country.
 4. **X% = len(priority) / len(y == 0)** → this is the "share of the unbanked who look bankable" statistic. Also compute it per country.
-5. Save `artifacts/priority_list.parquet` with `profile_id`, `country`, `gender`, `location`, `score`, and the raw features (needed for explanations).
+5. Save `artifacts/priority_list.parquet` with `profile_id`, `country`, `gender`, `location`, `inclusion_score`, **`explanation_text`** and **`suggested_product`**. **No raw feature columns:** the explanation is precomputed offline in Step 7, so serving never needs the person's raw answers. This file is row-level, so it is **gitignored** (see the open question in PLAN.md §9).
 
 ✅ **Done when:** X% is computed overall and per country, and it looks plausible (not 0% and not 90%).
 
@@ -223,7 +225,8 @@ PHRASES = {
    - self-employed or farming → **micro-loan / agri input loan**
    - formally employed → **basic bank account + salary account**
    - otherwise → **group savings (chama) onboarding**
-7. Save the explainer with joblib, or rebuild it at API startup (it's cheap for trees).
+7. Save the explainer with joblib, or rebuild it at API startup (it's cheap for trees). Use `TreeExplainer` **without background data** (`feature_perturbation="tree_path_dependent"`), so the saved file contains no training rows.
+8. **Precompute explanations for the priority list.** Run `explain()` over every priority row and store only `explanation_text` and `suggested_product` in `priority_list.parquet` (Step 6.5). Then drop the raw features.
 
 ✅ **Done when:** `explain(profile)` returns `{positives, negatives, text, suggested_product}` for 5 hand-picked profiles, and the sentences read naturally.
 
@@ -231,14 +234,16 @@ PHRASES = {
 Save to `artifacts/`:
 - `model_a_africa.joblib`: the whole `Pipeline`
 - `metrics.json`
-- `priority_list.parquet`
-- `manifest.json`:
+- `priority_list.parquet` (local only, gitignored)
+- `manifest.json`: **already exists**, and its `data` section holds the sha256 of every raw file (checked by `scripts/check_data.py`). Training must **merge** into the `models` key and never overwrite the file:
 ```json
-{"model_version": "africa-2026-11-29-01", "trained_at": "...",
- "data": {"Financial_Inclusion_in_Africa_Train.csv": "<sha256>"},
- "score_type": "inclusion_score_uncalibrated", "bankable_bar": 0.0, "artifacts": ["model_a_africa.joblib", "..."]}
+{"data": {"dataset/Financial_Inclusion_in_Africa_Train.csv": {"sha256": "...", "bytes": 0, "source": "...", "downloaded": "..."}},
+ "models": {"africa": {"model_version": "africa-2026-11-29-01", "trained_at": "...",
+                       "trained_on": ["dataset/Financial_Inclusion_in_Africa_Train.csv"],
+                       "score_type": "inclusion_score_uncalibrated", "bankable_bar": 0.0,
+                       "artifacts": ["model_a_africa.joblib", "metrics.json"]}}}
 ```
-Commit `artifacts/`. Check that the total size is under ~50 MB.
+Commit only the allow-listed artifacts (`*.joblib`, `*.json`, `green_matrix_country.parquet`). Check with `git status --ignored artifacts/` that nothing row-level is staged, and that the total size is under ~50 MB.
 
 ✅ **Done when:** `make pipeline` from a clean checkout recreates every artifact.
 
@@ -334,7 +339,7 @@ services:
 1. Create a new app from the repo with main file `app/Home.py`.
 2. Under Secrets, add `API_URL = "https://<name>.onrender.com"`.
 3. Streamlit Cloud installs from `requirements.txt`. Make sure `greenlend` can be imported, either with `-e .` as the last line of `requirements.txt` or by adding `src` to `sys.path` in `Home.py`.
-4. The local fallback runs LightGBM inside Streamlit Cloud, which is Linux. Add a `packages.txt` with `libgomp1` (the OpenMP runtime) at the repo root. `artifacts/` must be committed so the UI can load the model without the API.
+4. The local fallback runs LightGBM inside Streamlit Cloud, which is Linux. Add a `packages.txt` with `libgomp1` (the OpenMP runtime) at the repo root. The committed artifacts (model + JSON) let the UI score profiles without the API. The priority list is not committed, so see PLAN.md §9 for how the deployed app gets it.
 
 **Verify:**
 - Open the UI on a phone over mobile data (not office Wi-Fi), score a profile and click Accept.
@@ -436,7 +441,7 @@ services:
 - one-paragraph pitch
 - demo links (UI and API `/docs`)
 - architecture diagram (copy PLAN.md §3.1 Mermaid)
-- dataset download links and dates
+- "Get the data" (already written): sources, expected paths, download dates, `make check-data`
 - setup commands (`make pipeline`, `make api`, `make ui`)
 - headline metrics
 - team

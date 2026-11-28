@@ -1,4 +1,7 @@
-etl:
+check-data:
+	python scripts/check_data.py
+
+etl: check-data
 	python -m greenlend.etl_zindi
 
 train:
@@ -15,4 +18,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: etl train pipeline api ui test
+.PHONY: check-data etl train pipeline api ui test

@@ -1,0 +1,41 @@
+{
+  "data": {
+    "dataset/Financial_Inclusion_in_Africa_Train.csv": {
+      "source": "zindi_financial_inclusion_africa",
+      "downloaded": "2026-11-28",
+      "bytes": 2864060,
+      "sha256": "05c0e0801e85eaccd1457012a2af155da77d1ebb3c48371949faea231741ed34"
+    },
+    "dataset/Financial_Inclusion_in_Africa_Test.csv": {
+      "source": "zindi_financial_inclusion_africa",
+      "downloaded": "2026-11-28",
+      "bytes": 1201313,
+      "sha256": "2b82a05e26ec6254578b1fdb60af66c97ef78aaea277669b6b7c9f4c5e4bee01"
+    },
+    "dataset/Financial_Inclusion_in_Africa_VariableDefinitions.csv": {
+      "source": "zindi_financial_inclusion_africa",
+      "downloaded": "2026-11-28",
+      "bytes": 1156,
+      "sha256": "ac7256da6a315e91d7da9acc961308fd0977403115abf7ac91d780266dff4b2d"
+    },
+    "dataset/findex_microdata_2025_labelled_update112425.csv": {
+      "source": "worldbank_findex_2025_microdata",
+      "downloaded": "2026-11-28",
+      "bytes": 50424392,
+      "sha256": "59f22173a99edf1206504e50cb9329147eae5e944bd6b75c16df5c1b2034472a"
+    },
+    "dataset/Findex_Country_Level.xlsx": {
+      "source": "worldbank_findex_2025_country",
+      "downloaded": "2026-11-28",
+      "bytes": 17935735,
+      "sha256": "b6c991f8e46bcbd4b6423cc962d5b2fa030e3db99832b9016bb4f400f57c772f"
+    },
+    "dataset/Financial_Access_Survey.csv": {
+      "source": "imf_fas",
+      "downloaded": "2026-11-28",
+      "bytes": 11457500,
+      "sha256": "1d93147d55b18bd0dbe4ab06821db1b390ba0a11e54c8dffc25b72771562cfa5"
+    }
+  },
+  "models": {}
+}
