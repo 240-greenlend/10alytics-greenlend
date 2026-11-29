@@ -96,6 +96,20 @@
         "model_a_africa.joblib",
         "metrics.json"
       ]
+    },
+    "global": {
+      "model_version": "global-2026-11-29-2c5f790",
+      "trained_at": "2026-11-29T05:38:55+00:00",
+      "git_commit": "2c5f790",
+      "trained_on": [
+        "dataset/findex_microdata_2025_labelled_update112425.csv"
+      ],
+      "trained_on_sha256": "59f22173a99edf1206504e50cb9329147eae5e944bd6b75c16df5c1b2034472a",
+      "score_type": "inclusion_score_uncalibrated",
+      "artifacts": [
+        "model_a_global.joblib",
+        "metrics_global.json"
+      ]
     }
   },
   "artifacts": {
@@ -111,9 +125,17 @@
       "sha256": "ca0d712d2ef1d3c3df5ede255df454b8acb6e1edb471cd12191a24fd70b8577a",
       "bytes": 20976
     },
+    "metrics_global.json": {
+      "sha256": "653608554a3999453864006277ba14ad1b01b02cb878f7aeb88d4042b2329fdb",
+      "bytes": 6305
+    },
     "model_a_africa.joblib": {
       "sha256": "e4847d1209b69e927aa6bed215370d416de7822c8985bc324f901e4fc7958bb1",
       "bytes": 1408550
+    },
+    "model_a_global.joblib": {
+      "sha256": "04b2c651cb0dc710d9ff02c3b23fbde8296e97742468f25733af34e4e7c16510",
+      "bytes": 1456614
     },
     "priority_cohorts.parquet": {
       "sha256": "441fa1986fe3e4ffdc19b73df17ec990a4eba672ce0d777e438a38a5cc954a32",
@@ -129,5 +151,5 @@
     "shap": "0.54.1",
     "joblib": "1.6.0"
   },
-  "finalized_at": "2026-11-28T15:33:15+00:00"
+  "finalized_at": "2026-11-29T05:38:55+00:00"
 }

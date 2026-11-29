@@ -19,7 +19,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | 🟡 | 10 | Streamlit: Home, Score a Profile, Priority Portfolio (build from the contract / local mode first) | Ramsey | 29/11 12:00 | 29/11 21:00 | Branch `step10/streamlit-integrations`, no PR yet: Score + Portfolio pages, `api_client.py` (API first, local fallback), phone bottom nav, `tests/test_app.py` |
 | ☐ | 11b | Deploy the UI to Streamlit Cloud; test on a phone | Ramsey | 29/11 14:00 | 29/11 23:00 | ⛳ Must-have milestone. Set `LLM_ENABLED` and the API key on Render |
 | ⛳ | — | **Must-have milestone** (latest cut-rule point: 29/11 17:00 UTC) | Everyone | 29/11 14:00 | 29/11 23:00 | On track: API live; UI (10, 11b) left |
-| ☐ | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | |
+| 🟡 | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | Branch `step13/A-Global-Findex`. Items 1–4 done: ETL, weighted LightGBM (ROC-AUC 0.877, 140 economies), region and Kenya metrics, `docs/kenya_driver_comparison.png`. **Item 5 (`model: "global"` in `/score`) not done**, see #TODO Hà |
 | ☐ | — | Backup demo video recorded on the deployed app | Ramsey | 29/11 16:00 | 30/11 01:00 | |
 | ☐ | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | ES quadrant tab uses `green_matrix_country.parquet` (6 ES countries) |
 | ☐ | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Write it as the component `app/components/green_matrix.py`; Ramsey only calls it from page 2 |
@@ -53,6 +53,15 @@ Key facts:
 - **Green module is reduced.** Only `ge7` (CO2 monitoring), `ge8d` (energy management) and `ge3` (weather damage, a risk flag) exist. **No `ge7b` / `ge8b`.**
 - **Two finance layouts.** 2023 files use combined `k82` / `k162`; 2025 files (Kenya, Uganda) use split `k82a`/`k82b` and `k162a`/`k162b`. Electricity cost is `n2b` (annual) in 2023 and `c32b` (monthly) in 2025.
 - **Data policy.** The `.dta` files and every per-firm table stay local. Only aggregates go into git: the country table, and cohorts with n ≥ 20 only if added to the allow-list.
+
+### #TODO Hà
+- [ ] **Step 13 item 5, not done:** serve A-Global through the API (`/score` with `model: "global"`).
+  - `schemas.py` / `api.py`: a second `ProfileIn` with the Findex fields: `economy` (ISO3, 140 values from `metrics_global.json`), `location_type`, `phone`, `education`, `work`, `income`, `age` 15–100. Keep `extra="forbid"`, so gender is still rejected.
+  - `service.py`: load `model_a_global.joblib`, add `Explainer(pipe, schemas.GLOBAL_FEATURES)`, and choose the bar for the global model (per economy, as for Africa).
+  - Phrases in `explain.py` for the global features. `suggest_product` needs `job_type`, so it needs a global version.
+  - Update `docs/api_contract.md` and **agree it with Ramsey first** (adding keys is fine; changing `ProfileIn` is not).
+  - Tests: `model="global"` → 200 with the Findex fields; Zindi fields → 422.
+  - Only after the ⛳ milestone is safe. The UI does not need it for the demo; the Kenya chart is the slide.
 
 ### #TODO Refilwe
 - [x] Pull branch `data/enterprise-surveys`. Get the six `es-*.dta` files from Hà (they are not in git) into `dataset/`, then run `make check-data` (all must be `OK`).

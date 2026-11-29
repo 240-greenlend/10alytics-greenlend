@@ -469,7 +469,29 @@ services:
 
 ✅ **Done when:** Y% (per country) and the sensitivity results exist; `green_matrix_country.parquet` passes `check_table`; every row has `data_source`; no firm-level file is tracked by git.
 
-### Step 13 — A-Global on Findex 2025 🔀
+### Step 13 — A-Global on Findex 2025 🔀 🟡 Items 1–4 done 2026-11-29 · item 5 TODO
+
+> **Done (branch `step13/A-Global-Findex`):**
+> - `etl_findex.py` (`make etl-findex`) reads **only** 13 raw columns, so no account-derived column can leak. Output: 144,090 rows, **140 economies**, nothing dropped (`data/processed/findex_clean.parquet`, local).
+>   - Codes were confirmed from the data: `urbanicity` 1 Rural / 2 Urban, `con1` 1 Yes / 2 No (3 DK, 4 refused), `educ` 1–3, `emp_in` 1 in / 2 out of the workforce, `female` 1 = female.
+>   - Missing, don't-know and refused answers become an `Unknown` level.
+>   - Income is **categorical**: Lesotho has no `inc_q` at all, so a numeric column would have dropped the whole economy.
+> - `train_global.py` (`make train-global`, or `python -m greenlend.train_a --model global`) uses the same pipeline builder with the survey weight `wgt`. CV, the winner choice and all metrics are weighted.
+>   - Writes `artifacts/model_a_global.joblib` and **`artifacts/metrics_global.json`**: a separate file, so Model A Africa's `metrics.json` and `make verify` stay unchanged.
+>   - Writes `manifest.models.global`.
+> - Results (hold-out 28,818, weighted):
+>   - **LightGBM** PR-AUC 0.945 (base 0.707) · ROC-AUC **0.877**; LogReg ROC-AUC 0.866.
+>   - By region, ROC-AUC ranges from 0.81 to 0.89.
+>   - Kenya ROC-AUC 0.80 (n 201, base 88%) · Tanzania 0.75 · Uganda 0.80. Rwanda is not in Findex 2025.
+>   - recall@10% is uninformative here: with a 71% base rate its maximum is 0.14.
+> - **Kenya driver comparison** → `docs/kenya_driver_comparison.png`:
+>   - Zindi 2016–18 (account rate 25%): phone 27% · education 20% · household role 17% · work 15% · age 14% · rural/urban 6%.
+>   - Findex 2024 (account rate 90%): work 28% · education 24% · phone 18% · income 16% · age 11% · rural/urban 3%.
+>   - Story: "Phones were the gateway; now that 90% of Kenyans are included, work, education and income decide who is still left out."
+> - Tests: `tests/test_etl_findex.py`, `tests/test_train_global.py`. The SHAP of the global model adds up to its log-odds.
+>
+> **TODO, item 5:** `model: "global"` in `/score` is **not done** (see TASKS.md). It needs a second `ProfileIn` with the Findex fields, `GreenLendService` loading `model_a_global.joblib`, a bar for the global model, and a contract update agreed with Ramsey.
+
 1. `etl_findex.py`:
    - read the microdata
    - keep only the allowed columns (PLAN.md §2.2) plus `wgt`, `female` and `account`

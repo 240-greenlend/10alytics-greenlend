@@ -73,6 +73,18 @@ For the presenter and anyone answering judges' questions. Each limit has:
 - **Say:** "Each country was surveyed in a different year, so 'country' also carries time effects."
 - **What we did:** We don't claim cross-country differences are caused by country policy, and we drop `year` as a feature because it duplicates `country`.
 
+### A6. A-Global (Findex 2024) is a different, coarser model
+- **Say:** "A second model trained on 144,000 adults in 140 economies shows the approach scales, but it uses fewer, coarser features."
+- **Evidence** (`artifacts/metrics_global.json`):
+  - weighted hold-out ROC-AUC 0.877, Kenya 0.80;
+  - features: phone, education (3 levels), in/out of the workforce, income quintile, rural/urban, age, economy.
+- **Limits:**
+  - the account rate is 71% globally and 90% in Kenya, so "inclusion likelihood" there means "who is still left out";
+  - recall@10% is uninformative at that base rate;
+  - Rwanda is not in Findex 2025;
+  - the phone and urbanicity codes were confirmed from the data, because the file has no labels.
+- **Kenya comparison** (`docs/kenya_driver_comparison.png`): in 2016–18 the phone was the biggest driver (27%). In 2024 work (28%), education (24%) and income (16%) lead, and the phone falls to 18%. The two surveys and models differ, so say "the drivers shifted", not "phones matter less".
+
 ### A5. Small categories
 - **Evidence:** Education "Other/Don't know" has n = 35; marital "Don't know" has n = 8.
 - **What we did:** Rare levels are grouped as "infrequent" in the encoder, and cohorts with fewer than 20 people are suppressed.
