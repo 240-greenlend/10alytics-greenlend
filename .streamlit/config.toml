@@ -1,0 +1,59 @@
+# GreenLend theme: shadcn-dual (developing-with-streamlit templates) retinted green.
+# Light and dark both defined, so the appearance toggle stays available.
+
+[theme]
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "8px"
+buttonRadius = "8px"
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+codeFontSize = "0.85rem"
+baseFontSize = 15
+headingFontSizes = ["34px", "26px", "20px", "18px", "16px", "14px"]
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+
+[theme.light]
+primaryColor = "#15803D"
+linkColor = "#15803D"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F6F8F6"
+textColor = "#0B1F12"
+borderColor = "#E2E8E3"
+grayColor = "#6B7280"
+greenColor = "#16A34A"
+blueColor = "#2563EB"
+orangeColor = "#EA580C"
+redColor = "#DC2626"
+chartCategoricalColors = ["#15803D", "#65A30D", "#0D9488", "#2563EB", "#EA580C", "#DC2626", "#6B7280"]
+dataframeBorderColor = "#E2E8E3"
+dataframeHeaderBackgroundColor = "#F6F8F6"
+
+[theme.dark]
+primaryColor = "#4ADE80"
+linkColor = "#86EFAC"
+backgroundColor = "#0B0F0C"
+secondaryBackgroundColor = "#141A16"
+textColor = "#F2F7F3"
+borderColor = "#26302A"
+grayColor = "#9CA3AF"
+greenColor = "#4ADE80"
+blueColor = "#60A5FA"
+orangeColor = "#FB923C"
+redColor = "#F87171"
+chartCategoricalColors = ["#4ADE80", "#A3E635", "#2DD4BF", "#60A5FA", "#FB923C", "#F87171", "#9CA3AF"]
+dataframeBorderColor = "#26302A"
+dataframeHeaderBackgroundColor = "#141A16"
+dataframeHeaderTextColor = "#F2F7F3"
+
+[theme.light.sidebar]
+backgroundColor = "#F6F8F6"
+secondaryBackgroundColor = "#EDF2EE"
+textColor = "#0B1F12"
+borderColor = "#E2E8E3"
+
+[theme.dark.sidebar]
+backgroundColor = "#070A08"
+secondaryBackgroundColor = "#141A16"
+textColor = "#F2F7F3"
+borderColor = "#26302A"
