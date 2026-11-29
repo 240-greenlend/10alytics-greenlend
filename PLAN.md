@@ -13,7 +13,7 @@ Kickoff 29 Nov · Submission deadline **TBC at kickoff (possibly 30 Nov)** · Vo
 |---|---|---|
 | **Must** | **A-Africa**: Inclusion model on Zindi → API → UI, deployed | Public URL works from a phone |
 | **Should** | Fairness check (gender, rural/urban) at `bankable_bar` | Table in `metrics.json` + MODEL_CARD |
-| **Should** | **B**: Finance Gap × Green 2×2 from **ES microdata** (6 countries), deployed as country + cohort aggregates | `/firms/matrix` returns quadrants; chart in UI |
+| **Should** | **B**: Finance Gap × Green 2×2 from **ES microdata** (5 African countries), deployed as a country table | `/firms/matrix` returns quadrants; chart in UI |
 | **Should** | **A-Global**: same idea on Findex 2025 microdata (140 economies) | Global metrics + Kenya cross-check |
 | **Nice** | **Country Lens**: k-means on Findex + IMF FAS, choropleth, B quadrant overlay | Map page live |
 | **Nice** | ~~B firm-level demo on a labelled synthetic sample~~: no longer needed now that real microdata exists (§2.4) | — |
@@ -87,12 +87,12 @@ Findex doesn't have every Zindi column, so A-Global is a separate model trained 
 
 **Data policy (firm-level = row-level):**
 - The `.dta` files and every per-firm table stay local.
-- Committed and deployed: `green_matrix_country.parquet` (one row per country) and optionally a **sector × size cohort** table with n ≥ 20 firms.
+- Committed and deployed: `green_matrix_country.parquet` (one row per country, n ≥ 20 firms) and `green_checks.json`. A sector × size cohort table was not built.
 - A per-firm scatter may appear in local runs and in the demo video only, like the per-person priority list.
 
 ### 2.5 Component B structure (codes verified 2026-11-29)
 
-`green.py` is written once and works at `level="firm"` (local) and on aggregates (`level="country"` / `"cohort"`). Codes below are checked against the files; answer codes are in [docs/es_codebook.md](docs/es_codebook.md).
+`green.py` (Step 12, Refilwe) is written once: `level="firm"` for the microdata, `level="country"` for published aggregates (kept as a fallback helper). Codes below are checked against the files; answer codes are in [docs/es_codebook.md](docs/es_codebook.md).
 
 #### Firm table (`data/processed/es_firms.parquet`, local only)
 
@@ -102,8 +102,8 @@ Findex doesn't have every Zindi column, so A-Global is a separate model trained 
 | Weight | `wstrict` (use it for every % we report) |
 | Finance raw | `k30`; `has_credit` (from `k82`, or from `k82a`/`k82b`); `applied` (from `k162`, or from `k162a`/`k162b`); `k17`; `k20a1`; `k3a` |
 | Green raw | `ge7`, `ge8d`, `elec_cost_annual` (`n2b`, or `c32b` × 12), `sales` (`d2`), `solar` (`c43`, 2025 layout only); `ge3` kept as a climate-risk flag |
-| Derived | `fg_obstacle`, `fg_no_credit`, `fg_rejected`, `fg_self_fin`, **`finance_gap`** · `gs_monitor`, `gs_energy`, `gs_elec`, **`green_score`** · `climate_risk` · `n_fg_items`, `n_gs_items`, **`quadrant`** |
-| Provenance | `data_source = "es_microdata"` (local); aggregates use `"es_microdata_aggregated"` |
+| Derived | `fg_obstacle`, `fg_no_credit`, `fg_rejected`, `fg_self_fin`, **`finance_gap`** · `gs_monitor`, `gs_energy`, **`green_score`** · `n_fg_items`, `n_gs_items`, **`quadrant`** · `weight` (`wstrict` rescaled so each country sums to 1) |
+| Provenance | `data_source = "es_microdata"` on the firm table **and** on the committed country table (as implemented) |
 
 Negative codes (−5 … −9) are NA, never values.
 
@@ -122,23 +122,24 @@ Negative codes (−5 … −9) are NA, never values.
 |---|---|---|
 | `gs_monitor` | `ge7` = 1 (monitors CO2 emissions) → 1 | 0.35 |
 | `gs_energy` | `ge8d` = 1 (adopted energy-management measures) → 1 | 0.35 |
-| `gs_elec` | Annual electricity cost ÷ sales, **percentile within country × sector, inverted** | 0.30 |
+| `gs_elec` | Annual electricity cost ÷ annual sales (`n2b` in 2023, `c32b` × 12 in 2025; `d2` sales), percentile within country × sector, inverted. Available for 85–99% of firms per country | 0.30 |
 | ~~`gs_climate`~~, ~~`gs_target`~~ | `ge8b` / `ge7b` are not in these rounds | — |
 | `gs_solar` (sensitivity only) | `c43` = 1. Kenya and Uganda only, so it is **not** in the main score (it would break comparability). Report it as an extra check. | — |
 
-`ge3` (extreme-weather damage) measures **climate risk**, not green practice. Keep it as a separate `climate_risk` flag, e.g. an overlay for the "Monitor environmental risk" quadrant. Never add it to the Green Score.
+`ge3` (extreme-weather damage) measures **climate risk**, not green practice. It is **not used** (no `climate_risk` flag in the current version) and never part of the Green Score.
 
 #### Rules
-- **Missing items:** rescale weights over the components a firm has. The minimum is **3 of 4** finance items and **2 of 3** green items; below that the score is NA. Report how many firms were dropped.
-- **Quadrant:** split each axis at the **survey-weighted median within each country**, because `wstrict` weights are not comparable across countries. Use the brief's labels: *Priority for green lending* (high gap, high green), *Support with conditions*, *Sustainable partners*, *Monitor environmental risk*.
-- **Ties:** two of the three green items are binary, so many firms share a score. Assign a tie at the median to the lower group and report the share of firms at the median.
+- **Missing items:** rescale weights over the components a firm has. The minimum is **3 of 4** finance items and **2 of 3** green items; below that the score is NA. Report how many firms were dropped (47 of 3,300).
+- **Weights:** `wstrict` is rescaled so **each country's firms sum to 1**. Raw weights put about 80% of the pooled weight on Tanzania and Uganda; after rescaling every country counts equally, and within-country shares don't change.
+- **Quadrant:** split each axis at the **pooled weighted median** (all countries together, rescaled weights). This keeps countries comparable (Tanzania 45% vs Rwanda 14% in Priority). Use the brief's labels: *Priority for green lending* (high gap, high green), *Support with conditions*, *Sustainable partners*, *Monitor environmental risk*.
+- **Ties:** **strictly above** the median counts as high. With electricity intensity added the green score is continuous (median 0.21), so ties are rare.
 - **Checks (shown in the model card):**
   1. PC1 of the green components loads in the same direction as the weights.
   2. Change each weight by ±20%; the share of firms that switch quadrant should be under 10%.
-  3. Also report Y% with equal weights, and with `gs_solar` added (Kenya, Uganda).
-- **Y%** = weighted share of firms in *Priority for green lending*, per country. The headline uses Kenya.
-- **Country level (deployed):** one row per country with the weighted mean of each component. The country 2×2 splits at the median across the 6 countries.
-- **Cohort level (optional, deployed):** country × sector × size with n ≥ 20 firms (unweighted count), using weighted means.
+  3. Also report Y% with equal weights.
+- **Y%** = weighted share of firms in *Priority for green lending*: **23.2%** pooled over the 5 African countries (21.3% with equal weights). Per country: Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%. PC1 loads positively on all three green items (`gs_elec` weakly, 0.15); ±20% weights move at most 1.9% of firms.
+- **Scope:** Africa only by default (Kenya, Uganda, Tanzania, Rwanda, Ghana). `--all` adds Philippines.
+- **Country level (deployed):** one row per country (n ≥ 20 firms) with weighted means of `finance_gap` and `green_score`, a country quadrant (country means split at their median across countries) and the share of firms in each quadrant.
 
 ---
 
@@ -316,7 +317,7 @@ Fill in owners at kickoff.
 | 2 | **A-Africa** | | LogReg baseline → LightGBM (class weights) → CV PR-AUC, ROC-AUC, recall@top-10% → fairness by gender × location → SHAP → OOF scores → priority cohorts (n ≥ 20) + local per-person list | Artifacts, **X%** statistic |
 | 3 | **A-Global** | | Same pipeline on Findex harmonised features with `wgt`; global + by-region + Kenya metrics; Kenya driver comparison | `model_a_global`, comparison chart |
 | 4 | **Explanations** | | Top-3 positive / top-3 negative SHAP → phrase map → sentence + product rule, job before phone (formal job → salary account; farming/self-employed → agri input loan / micro-loan, via mobile money if phone; phone → mobile-money wallet; else group savings) | `explain()` |
-| 5 | **B (Green)** | | ES microdata (6 countries) → `etl_es.py` harmonises the 2023/2025 layouts → `green.py` per firm → 2×2 per country → aggregates (country, optional cohorts) | `green_matrix_country.parquet`, **Y%** statistic |
+| 5 | **B (Green)** | Refilwe | ES microdata (5 African countries) → `etl_es.py` maps the 2023/2025 layouts → `green.py` per firm → pooled 2×2 → country table | `green_matrix_country.parquet`, `green_checks.json`, **Y%** statistic |
 | 6 | **Country Lens** | | Findex country + FAS features → k-means → choropleth + B-2 overlay | `country_clusters.parquet` |
 | 7 | **API** | | `service.py` holds the logic; FastAPI + Pydantic wrap it (endpoints below); every response includes `model_version` + `data_source`; UI falls back to the service in-process | `service.py`, `api.py` + tests |
 | 8 | **UI** | | 3 Streamlit pages; Accept / Edit / Reject log; filters: country, gender, urban/rural; `data_source` caption under every chart | `app/` |
@@ -328,9 +329,10 @@ Fill in owners at kickoff.
 POST /score    {model:"africa"|"global", country, age, education, job, location, has_phone, household_size?, ...}
            →   {inclusion_score (0–1, ranking), score_type:"ranking_score", segment:"underserved_likely"|"banked_like"|"low", model_version, data_source}
 POST /explain  same body → {positives, negatives, text, suggested_product, source:"template"|"llm"}
-GET  /firms/matrix?level=country|cohort&country=
-           →   [{id, name, level, country, sector?, size_class?, n_firms, finance_gap, green_score, quadrant,
-                 share_priority, climate_risk, data_source:"es_microdata_aggregated"}]   (no level=firm on the deployed API)
+GET  /firms/matrix?country=
+           →   [{country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant,
+                 share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms,
+                 data_source:"es_microdata"}]   (rows of green_matrix_country.parquet; no firm-level endpoint)
 GET  /countries → [{iso3, cluster, cluster_name, account_pct, mobile_money_pct, gender_gap, branches_100k, agents_100k, fas_year}]
 GET  /cohorts?country=&location=&phone=&job=&limit=50
            →   [{cohort_id, country, location_type, cellphone_access, job_type, n_unbanked (≥ 20), share_look_bankable (0–1),
@@ -397,7 +399,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 2. Does the official case study provide its own data?
 3. Owners for workstreams 1–10, and who presents.
 4. Findex codebook: phone-ownership variable in `con*`, and missing-value codes.
-5. ~~Enterprise Surveys: microdata status and exact codes.~~ **Answered 2026-11-29:** microdata for 6 countries; codes in [docs/es_codebook.md](docs/es_codebook.md). Still open for Refilwe: commit a sector × size cohort table (needs an allow-list change), or the country table only?
+5. ~~Enterprise Surveys: microdata status and exact codes.~~ **Answered 2026-11-29:** microdata for 6 countries; codes in [docs/es_codebook.md](docs/es_codebook.md). Decided: country table only (no cohort table); electricity intensity added to the Green Score (0.35 / 0.35 / 0.30).
 6. ✅ **Decided (2026-11-28): option (a), with a cohort view instead of a per-person list.**
    - No per-person priority list is deployed. The full list stays local-only and appears in the demo video.
    - `artifacts/priority_cohorts.parquet` (committed) groups the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level` instead of `job_type`). Columns: `n_unbanked`, `share_look_bankable` (X% as a 0–1 share), `avg_score`, `suggested_product`, `representative_profile` (mode of each categorical feature, rounded median of numeric ones), `data_source`. Cohorts with fewer than 20 people are suppressed.

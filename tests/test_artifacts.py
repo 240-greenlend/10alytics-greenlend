@@ -109,8 +109,8 @@ def test_pins_match_the_saved_model(manifest):
 # --- finalize / verify on a copy -----------------------------------------------------
 
 def test_verify_detects_edits_and_missing_entries(manifest, tmp_path):
-    for name in ["model_a_africa.joblib", "metrics.json", "priority_cohorts.parquet", "manifest.json"]:
-        shutil.copy(ART / name, tmp_path / name)
+    for path in [*artifacts.committed_files(ART), ART / "manifest.json"]:
+        shutil.copy(path, tmp_path / path.name)
     assert artifacts.verify(tmp_path) == []
 
     m = json.loads((tmp_path / "metrics.json").read_text())
@@ -126,8 +126,8 @@ def test_verify_detects_edits_and_missing_entries(manifest, tmp_path):
 
 
 def test_finalize_keeps_data_and_models_sections(manifest, tmp_path):
-    for name in ["model_a_africa.joblib", "metrics.json", "priority_cohorts.parquet", "manifest.json"]:
-        shutil.copy(ART / name, tmp_path / name)
+    for path in [*artifacts.committed_files(ART), ART / "manifest.json"]:
+        shutil.copy(path, tmp_path / path.name)
     out = artifacts.finalize(tmp_path, verbose=False)
     assert out["data"] == manifest["data"] and out["models"] == manifest["models"]
     assert "manifest.json" not in out["artifacts"]

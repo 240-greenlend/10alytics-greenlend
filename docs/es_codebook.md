@@ -99,6 +99,5 @@ Reading: being discouraged (about 30%) is far more common than being rejected (0
 
 - The `.dta` files and anything firm-level (`data/processed/es_firms.parquet`, a per-firm matrix) stay **local**. `idstd` and `wstrict` are already in `data_policy.PERSON_LEVEL_COLUMNS`.
 - Only aggregates go into git:
-  - `artifacts/green_matrix_country.parquet`: one row per country, already on the allow-list.
-  - optionally a sector × size cohort table with n ≥ 20 firms. It needs a new allow-list entry in **both** `.gitignore` and `artifacts.COMMITTED_PATTERNS`, agreed with Hà.
-- `data_source` of committed tables: `es_microdata_aggregated`.
+  - `artifacts/green_matrix_country.parquet`: one row per country, already on the allow-list, plus `artifacts/green_checks.json`. No cohort table (decided).
+- `data_source` of committed tables: `es_microdata` (as implemented in `etl_es.py`).

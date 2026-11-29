@@ -425,6 +425,19 @@ services:
 
 > **Changed 2026-11-29:** we now have ES **microdata** for 6 countries (4,302 firms), so this step builds the 2×2 per firm (B-1) instead of from published country aggregates (B-2). Read [docs/es_codebook.md](docs/es_codebook.md) first: it lists the real codes, the two survey layouts and the weighted first look. Formulas: PLAN.md §2.5.
 
+> **Code ready (2026-11-29), switched to B-1 (firm microdata):** `src/greenlend/green.py`, `src/greenlend/etl_es.py`, `tests/test_green.py`, `tests/test_etl_es.py`, `make green`. Needs `dataset/es-<Country>-<year>-full-data.dta` (Kenya 2025, Uganda 2025, Tanzania 2023, Rwanda 2023, Ghana 2023; `--all` adds non-African rounds). Writes `artifacts/green_matrix_country.parquet` + `artifacts/green_checks.json` and adds both to `manifest.json → artifacts`. The firm-level table goes to `data/processed/es_firms.parquet` (local only).
+>
+> **What changed vs the plan:**
+> - **Reduced Green Score:** `ge7` (monitors CO2) 0.35, `ge8d` (energy-management measures) 0.35, and **electricity intensity** 0.30 (annual cost ÷ sales; `n2b` in 2023, `c32b` × 12 in 2025, percentile within country × sector, inverted). `ge8b` / `ge7b` aren't in these rounds. Minimum 2 of 3 green items.
+> - **Strictly above the median counts as high.** (Before electricity intensity was added, the green median was 0.)
+> - **Each country counts equally:** `wstrict` is rescaled per country (raw weights put ~80% on Tanzania + Uganda).
+> - Credit and application codes differ by round (2023 `k82` / `k162`; 2025 `k82a`+`k82b` / `k162a`+`k162b`); mapped per file.
+>
+> **Results (with electricity intensity, 5 African countries, 3,300 firms, 47 dropped):**
+> - **Y% = 23.2%** of firms are "Priority for green lending" (21.3% with equal weights). The first run, with 2 green items, gave 17.3%.
+> - ±20% weight sensitivity: max 1.9% of firms switch quadrant (target < 10%). PC1 agrees with the weights (loadings 0.70 / 0.70 / 0.15).
+> - By country (share of firms in Priority): Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%.
+
 0. **Get the data:** the six `dataset/es-<Country>-<year>-full-data.dta` files (not in git). `make check-data` must say `OK` for all of them; their hashes are already in `manifest.json`.
 1. **`etl_es.py`** reads each `.dta` with `pd.read_stata(..., convert_categoricals=False)` and keeps the raw codes.
    - Turn negative codes (−5 … −9) into NA.
@@ -437,23 +450,22 @@ services:
    - Validate with Pandera, then write `data/processed/es_firms.parquet` (**local only**: it is under `data/processed/`).
    - Add a `make etl-es` target and `tests/test_etl_es.py`. The tests check that both layouts give the same columns and that row counts match the codebook (KEN 1,024 · UGA 605 · RWA 358 · TZA 600 · GHA 713 · PHL 1,002).
 2. **`green.py`:** implement PLAN.md §2.5 **once**.
-   - Finance Gap from 4 items; Green Score from 3 items (`ge7`, `ge8d`, electricity cost ÷ sales). `ge7b` / `ge8b` don't exist in these rounds.
+   - Finance Gap from 4 items; Green Score from 3 items (`ge7` 0.35, `ge8d` 0.35, electricity intensity 0.30). `ge7b` / `ge8b` don't exist in these rounds.
    - Rescale weights when items are missing; minimum 3/4 finance items and 2/3 green items.
-   - Quadrant: weighted median **within each country**.
-   - `ge3` → `climate_risk` flag, kept out of the score.
+   - Weights: `wstrict` rescaled so each country sums to 1. Quadrant: **pooled** weighted median; strictly above counts as high.
+   - `ge3` is not used.
 3. **Checks** → `artifacts/green_checks.json`:
    - PC1 loadings vs the weights
    - ±20% weight sensitivity: % of firms that change quadrant
    - Y% with equal weights
-   - Y% with `gs_solar` added (Kenya, Uganda)
-   - firms dropped for missing items, per country
-   - share of firms tied at the median
-4. **Y% = weighted share of firms in "Priority for green lending"**, per country. The headline uses Kenya.
+   - firms dropped for missing items
+   - Y% by size class
+4. **Y% = weighted share of firms in "Priority for green lending"**: pooled, and per country in the country table.
 5. **Aggregates (the only B files in git):**
-   - `artifacts/green_matrix_country.parquet`: one row per country, `data_source = "es_microdata_aggregated"`, `n_firms`, the component means, `finance_gap`, `green_score`, `quadrant` (median across the 6 countries), `share_priority` (= Y%), `climate_risk`.
-   - *Optional:* `green_matrix_cohorts.parquet` (country × sector × size, n ≥ 20 firms). This needs a new allow-list line in `.gitignore` **and** `artifacts.COMMITTED_PATTERNS`; check with Hà first.
-   - Before writing: `check_table(df) == []`. Then `artifacts.finalize()` so `make test` stays green.
-6. API: `GET /firms/matrix?level=country|cohort&country=` (Ramsey). There is no `level=firm` on the deployed API.
+   - `artifacts/green_matrix_country.parquet`: one row per country, columns `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source` (`"es_microdata"`).
+   - `artifacts/green_checks.json`: Y%, PCA, sensitivity, weights, per-country Y%.
+   - Before writing: `check_table(df) == []`. Both files are registered in `manifest.json → artifacts`.
+6. API: `GET /firms/matrix?country=` (Ramsey) returns the rows of `green_matrix_country.parquet`. There is no firm-level endpoint.
 
 ✅ **Done when:** Y% (per country) and the sensitivity results exist; `green_matrix_country.parquet` passes `check_table`; every row has `data_source`; no firm-level file is tracked by git.
 
@@ -476,10 +488,9 @@ services:
 
 ### Step 14 — Fairness and green matrix in the UI
 - Page 2: add the B 2×2 as a Plotly scatter: x = green_score, y = finance_gap, median lines, quadrant labels, top-right shaded.
-  - **Deployed:** one point per country, plus cohort bubbles sized by `n_firms` if the cohort table exists.
+  - **Deployed:** one point per country (bubble size `n_firms`); stacked shares per quadrant from `share_*_firms`.
   - **Local / video only:** firm points from `es_firms.parquet`.
   - Headline: **"Y% of Kenyan firms are a priority for green lending"**, plus a per-country selector.
-  - Show `climate_risk` (share of firms with weather damage) in the hover.
 - Show `data_source` under every chart.
 
 ✅ **Done when:** the demo script steps 4–5 can be shown from the deployed app.
