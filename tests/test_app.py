@@ -54,7 +54,9 @@ def test_sign_in_asks_for_a_name_then_welcomes():
 
 def test_sign_out_returns_to_sign_in():
     at = run()
-    at.button(key="sign_out").click().run()
+    menu = at.menu_button(key="account_menu")
+    assert menu.label == "Test Officer"
+    menu.click(menu.options[0]).run()
     assert "officer" not in at.session_state
     assert not at.title
 

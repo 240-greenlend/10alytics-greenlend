@@ -34,9 +34,17 @@ def _sign_in() -> None:
         st.session_state["officer"] = name
 
 
+SIGN_OUT = ":material/logout: Sign out"
+
+
 def sign_out() -> None:
     for key in ("officer", "sign_in_name", "decisions", "result"):
         st.session_state.pop(key, None)
+
+
+def _account_action() -> None:
+    if st.session_state.get("account_menu") == SIGN_OUT:
+        sign_out()
 
 
 def sign_in_gate() -> None:
@@ -84,15 +92,18 @@ def header(pages: list[tuple[str, str, str]]) -> None:
             f"{NAV_CSS.read_text()}</style>")
     with st.container(horizontal=True, vertical_alignment="center", key="app_header"):
         st.markdown("**:material/eco: GreenLend**")
-        with st.container(key="app_nav", horizontal=True, width="content"):
-            for path, label, icon in pages:
-                st.page_link(path, label=label, icon=icon)
+        with st.container(horizontal=True, vertical_alignment="center", width="content"):
+            with st.container(key="app_nav", horizontal=True, width="content"):
+                for path, label, icon in pages:
+                    st.page_link(path, label=label, icon=icon)
+            # Account menu: stays top right on phones, where the page links move to the bottom bar.
+            st.menu_button(officer(), [SIGN_OUT], icon=":material/account_circle:",
+                           type="tertiary", key="account_menu", on_click=_account_action,
+                           help="Your account")
     with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown(f"Welcome, **{officer()}**")
         st.space("stretch")
         api_badge()
-        st.button("Sign out", icon=":material/logout:", type="tertiary",
-                  on_click=sign_out, key="sign_out")
 
 
 def health() -> dict[str, Any] | None:
