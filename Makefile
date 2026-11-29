@@ -13,6 +13,9 @@ priority:
 green:
 	python -m greenlend.etl_es
 
+countries: green
+	python -m greenlend.countries
+
 train-quick:
 	python -m greenlend.train_a --model africa --quick --out-dir /tmp/greenlend-quick
 
@@ -33,4 +36,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: check-data etl train priority green train-quick inspect pipeline verify api ui test
+.PHONY: check-data etl train priority green countries train-quick inspect pipeline verify api ui test

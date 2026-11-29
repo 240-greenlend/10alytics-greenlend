@@ -21,8 +21,8 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ⛳ | — | **Must-have milestone** (latest cut-rule point: 29/11 17:00 UTC) | Everyone | 29/11 14:00 | 29/11 23:00 | On track: API live; UI (10, 11b) left |
 | ☐ | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | |
 | ☐ | — | Backup demo video recorded on the deployed app | Ramsey | 29/11 16:00 | 30/11 01:00 | |
-| ☐ | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | ES quadrant tab uses `green_matrix_country.parquet` (6 ES countries) |
-| ☐ | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Write it as the component `app/components/green_matrix.py`; Ramsey only calls it from page 2 |
+| 🟡 | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | Branch `step14-15/green-ui-country-lens`, PR to open. 35 SSA countries, k = 4, where next = Tanzania. Rwanda (Findex 2017) is placed, not fitted. ES tab = 5 countries. Map not deployed yet: Ramsey adds the page to `st.navigation` |
+| 🟡 | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Component ready on `step14-15/green-ui-country-lens`: country selector (default Kenya, 17%), 2×2, stacked shares, fairness table. Waiting for Ramsey to call it from page 2 |
 | ☐ | 17 | LLM layer: 3 s timeout, fall back to the template, label "AI-written" | Hà | 29/11 20:00 | 30/11 05:00 | Module `llm.py`, called from `explain.py` |
 | ☐ | 18 | README + MODEL_CARD (draft) | Refilwe | 29/11 22:00 | 30/11 07:00 | |
 | ☐ | 19 | Slides (draft) + call-to-vote pitch | Ramsey | 29/11 22:00 | 30/11 07:00 | |
@@ -65,7 +65,9 @@ Key facts:
 - [x] **Y%** = 23.2% pooled; per country Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%.
 - [x] `artifacts/green_matrix_country.parquet` (`data_source = "es_microdata"`) passes `check_table`; registered in the manifest; `make test` green.
 - [x] Decided: country table only, no cohort table.
-- [ ] `app/components/green_matrix.py` (Step 14). The deployed app shows country points; firm points appear only in local runs and the video.
+- [x] `app/components/green_matrix.py` (Step 14): country points, selector, stacked shares, fairness table. Firm points (local or video only) not done; optional.
+- [x] `countries.py` + `pages/3_Country_Lens.py` (Step 15). Rwanda placed from Findex 2017.
+- [ ] Review Hà's fixes on `step14-15/green-ui-country-lens`: caption read from `green_items_used`, country selector, Rwanda fallback.
 - [ ] LIMITS.md section D:
   - D1: firm data is now real, but thin on green items;
   - D2: Green Score from 3 items, no `ge7b` / `ge8b`;
@@ -76,6 +78,7 @@ Key facts:
 - [ ] Add `GET /firms/matrix?country=` to `api.py`. It returns the rows of `green_matrix_country.parquet`, and there is **no firm-level endpoint**. Fields (final, PLAN.md §5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
 - [ ] Tests: every row has `data_source = "es_microdata"`; the `country=` filter works; `n_firms >= 20` on every row; shares are in [0, 1].
 - [ ] Deploy: **no ES `.dta` files** on Render or Streamlit Cloud. Only the committed artifacts are needed.
-- [ ] Page 2: call Refilwe's `green_matrix.py` component. Show `data_source` under the chart. Headline: "Y% of firms are a priority for green lending" (23.2% across 5 African countries), with a country selector.
+- [ ] Add `app/pages/3_Country_Lens.py` to `PAGES` in `app/Home.py`. `st.navigation` turns off the auto `pages/` folder, so the page won't show otherwise. Or move it to `app_pages/country_lens.py`.
+- [ ] Page 2: call Refilwe's `green_matrix.py` component. Show `data_source` under the chart. The component already has the per-country headline and selector. Use `render_fairness_table()` in place of the inline fairness table.
 - [ ] Drop any "Synthetic sample" banner or B-3 work. Step 16 is cancelled.
 - [ ] Slides and video: use Y% from `green_matrix_country.parquet` / `green_checks.json` only, never from the per-firm local view.

@@ -241,6 +241,15 @@ For the presenter and anyone answering judges' questions. Each limit has:
 
 ---
 
+### D4. Country Lens: Rwanda's data is older
+- **Say:** "Rwanda has no Findex survey after 2017, so we place it in the nearest market type, but we don't use it to build the types and we never pick it as 'where next'."
+- **What we did:**
+  - Clusters are fitted on the 35 Sub-Saharan countries that have 2024 data.
+  - Rwanda (2017) is placed afterwards with the same scaling: `cluster_fit_on = "assigned_from_older_data"`, with a note on its detail card.
+  - Only green-matrix countries with a survey from 2017 on get this fallback, so Angola, Burundi, Sudan, Somalia (2014), the Central African Republic (2017) and South Sudan (2021) stay off the map.
+
+---
+
 ## E. Product & privacy
 
 ### E1. Segments, not individuals
