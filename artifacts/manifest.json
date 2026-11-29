@@ -35,6 +35,42 @@
       "downloaded": "2026-11-28",
       "bytes": 11457500,
       "sha256": "1d93147d55b18bd0dbe4ab06821db1b390ba0a11e54c8dffc25b72771562cfa5"
+    },
+    "dataset/es-Ghana-2023-full-data.dta": {
+      "source": "worldbank_enterprise_surveys",
+      "downloaded": "2026-11-28",
+      "bytes": 1494363,
+      "sha256": "61c37ac002aea59761e1f1c6c88a4d67b0f29eb9ce3bb6718bc731b1c8f00820"
+    },
+    "dataset/es-Kenya-2025-full-data.dta": {
+      "source": "worldbank_enterprise_surveys",
+      "downloaded": "2026-11-28",
+      "bytes": 1622784,
+      "sha256": "4ff7134558e8666322d49be613a6180320bd5cbf90263a791faf6c9d2fd6ff58"
+    },
+    "dataset/es-Philippines-2023-full-data.dta": {
+      "source": "worldbank_enterprise_surveys",
+      "downloaded": "2026-11-28",
+      "bytes": 2016490,
+      "sha256": "525329f6f10daccc91cac09fbc7e1d93384c12525b2014b67819dc67a711654a"
+    },
+    "dataset/es-Rwanda-2023-full-data.dta": {
+      "source": "worldbank_enterprise_surveys",
+      "downloaded": "2026-11-28",
+      "bytes": 920767,
+      "sha256": "43d6ac71c124ad597d1a227f8c0c2d1d3334fc3ca5013dfd2d34d64e935e2402"
+    },
+    "dataset/es-Tanzania-2023-full-data.dta": {
+      "source": "worldbank_enterprise_surveys",
+      "downloaded": "2026-11-28",
+      "bytes": 1180377,
+      "sha256": "86f7b1c030c2734f0a09246c96461537986636069325b36f6ad577942ab2f530"
+    },
+    "dataset/es-Uganda-2025-full-data.dta": {
+      "source": "worldbank_enterprise_surveys",
+      "downloaded": "2026-11-28",
+      "bytes": 1083633,
+      "sha256": "bccf65727c1346248c1e07e21a370c9768cc337b6804501b66ec042b856065f5"
     }
   },
   "models": {

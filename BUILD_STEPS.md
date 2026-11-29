@@ -27,7 +27,7 @@ The steps follow the order of [PLAN.md](PLAN.md): **Must → Should → Nice**. 
 1. Confirm the **submission deadline, format**, and whether repo updates are allowed during voting.
 2. Check whether the official case study provides its own data.
 3. Fill in workstream owners in PLAN.md §5. Pick who presents.
-4. **Enterprise Surveys:** check the microdata request status. On enterprisesurveys.org, note which **green** indicators are published per country → choose **B-1** or **B-2**.
+4. ~~**Enterprise Surveys:** check the microdata request status~~ ✅ **2026-11-29:** we have microdata for 6 countries. **B-1 chosen**; codes in [docs/es_codebook.md](docs/es_codebook.md).
 5. Open the Findex 2025 codebook: find the **phone-ownership** variable (`con*`) and the missing-value codes.
 
 ✅ **Done when:** deadline written at the top of PLAN.md; owners filled in; B plan chosen.
@@ -421,25 +421,41 @@ services:
 
 ## Phase 2 · Should-have
 
-### Step 12 — Component B, country level (B-2) (`src/greenlend/etl_es.py`, `green.py`)
-1. Download the published ES country indicators. Save the CSV to `dataset/es_country_indicators.csv` and **write the URL and download date in the README**.
-2. Build one row per country with the raw % for:
-   - access to finance as a major constraint
-   - % with a bank loan or line of credit
-   - every green indicator that is published
-3. `green.py`: implement the formulas from PLAN.md §2.5 **once**, taking a DataFrame with a `level` argument ("firm" or "country"):
-   - each component scaled to 0–1
-   - rescale the weights when items are missing, with a minimum item count
-   - weighted median split → `quadrant`
-4. Checks, saved to `artifacts/green_checks.json`:
-   - PC1 loadings vs the weights
-   - ±20% weight sensitivity: % of rows that change quadrant
-   - Y% with equal weights
-5. **Y% = share of countries (or firms, under B-1) in "Priority for green lending"**.
-6. Save `artifacts/green_matrix_country.parquet` with `data_source = "es_aggregates"`.
-7. API: `GET /firms/matrix?level=country`.
+### Step 12 — Component B from ES microdata (`src/greenlend/etl_es.py`, `green.py`) · Refilwe
 
-✅ **Done when:** Y% and the sensitivity results exist, and every row has `data_source`.
+> **Changed 2026-11-29:** we now have ES **microdata** for 6 countries (4,302 firms), so this step builds the 2×2 per firm (B-1) instead of from published country aggregates (B-2). Read [docs/es_codebook.md](docs/es_codebook.md) first: it lists the real codes, the two survey layouts and the weighted first look. Formulas: PLAN.md §2.5.
+
+0. **Get the data:** the six `dataset/es-<Country>-<year>-full-data.dta` files (not in git). `make check-data` must say `OK` for all of them; their hashes are already in `manifest.json`.
+1. **`etl_es.py`** reads each `.dta` with `pd.read_stata(..., convert_categoricals=False)` and keeps the raw codes.
+   - Turn negative codes (−5 … −9) into NA.
+   - Harmonise the two layouts:
+     - `has_credit`: 2023 `k82 ∈ {1,2,3}`; 2025 `k82a == 1 or k82b == 1`
+     - `applied`: 2023 `k162 ∈ {1,2,3}`; 2025 `k162a == 1 or k162b == 1`
+     - `elec_cost_annual`: 2023 `n2b`; 2025 `c32b × 12`
+     - `solar`: `c43`, 2025 layout only, otherwise NA
+   - Add `country`, `iso3`, `survey_year` (from the file name), `layout`, `sector = a4a`, `size_class = a6a`, `wstrict`.
+   - Validate with Pandera, then write `data/processed/es_firms.parquet` (**local only**: it is under `data/processed/`).
+   - Add a `make etl-es` target and `tests/test_etl_es.py`. The tests check that both layouts give the same columns and that row counts match the codebook (KEN 1,024 · UGA 605 · RWA 358 · TZA 600 · GHA 713 · PHL 1,002).
+2. **`green.py`:** implement PLAN.md §2.5 **once**.
+   - Finance Gap from 4 items; Green Score from 3 items (`ge7`, `ge8d`, electricity cost ÷ sales). `ge7b` / `ge8b` don't exist in these rounds.
+   - Rescale weights when items are missing; minimum 3/4 finance items and 2/3 green items.
+   - Quadrant: weighted median **within each country**.
+   - `ge3` → `climate_risk` flag, kept out of the score.
+3. **Checks** → `artifacts/green_checks.json`:
+   - PC1 loadings vs the weights
+   - ±20% weight sensitivity: % of firms that change quadrant
+   - Y% with equal weights
+   - Y% with `gs_solar` added (Kenya, Uganda)
+   - firms dropped for missing items, per country
+   - share of firms tied at the median
+4. **Y% = weighted share of firms in "Priority for green lending"**, per country. The headline uses Kenya.
+5. **Aggregates (the only B files in git):**
+   - `artifacts/green_matrix_country.parquet`: one row per country, `data_source = "es_microdata_aggregated"`, `n_firms`, the component means, `finance_gap`, `green_score`, `quadrant` (median across the 6 countries), `share_priority` (= Y%), `climate_risk`.
+   - *Optional:* `green_matrix_cohorts.parquet` (country × sector × size, n ≥ 20 firms). This needs a new allow-list line in `.gitignore` **and** `artifacts.COMMITTED_PATTERNS`; check with Hà first.
+   - Before writing: `check_table(df) == []`. Then `artifacts.finalize()` so `make test` stays green.
+6. API: `GET /firms/matrix?level=country|cohort&country=` (Ramsey). There is no `level=firm` on the deployed API.
+
+✅ **Done when:** Y% (per country) and the sensitivity results exist; `green_matrix_country.parquet` passes `check_table`; every row has `data_source`; no firm-level file is tracked by git.
 
 ### Step 13 — A-Global on Findex 2025 🔀
 1. `etl_findex.py`:
@@ -459,7 +475,11 @@ services:
 ✅ **Done when:** global metrics are in `metrics.json` and the Kenya comparison chart is in `docs/`.
 
 ### Step 14 — Fairness and green matrix in the UI
-- Page 2: add the B-2 2×2 as a Plotly scatter: x = green_score, y = finance_gap, median lines, quadrant labels, top-right shaded. Headline: **"Y% of countries …"**.
+- Page 2: add the B 2×2 as a Plotly scatter: x = green_score, y = finance_gap, median lines, quadrant labels, top-right shaded.
+  - **Deployed:** one point per country, plus cohort bubbles sized by `n_firms` if the cohort table exists.
+  - **Local / video only:** firm points from `es_firms.parquet`.
+  - Headline: **"Y% of Kenyan firms are a priority for green lending"**, plus a per-country selector.
+  - Show `climate_risk` (share of firms with weather damage) in the hover.
 - Show `data_source` under every chart.
 
 ✅ **Done when:** the demo script steps 4–5 can be shown from the deployed app.
@@ -480,12 +500,15 @@ services:
 6. Page:
    - choropleth (`px.choropleth(locations="iso3", color="cluster_name")`)
    - country detail card
-   - B-2 quadrant as a second tab
+   - ES country quadrant (from `green_matrix_country.parquet`) as a second tab, for the 6 ES countries
    - answer to "where next?": countries in the Priority quadrant **and** a mobile-led cluster
 
 ✅ **Done when:** the map renders on the deployed app and each cluster has a one-line description.
 
-### Step 16 — B-3 synthetic firm demo (`synth_firms.py`)
+### Step 16 — B-3 synthetic firm demo (`synth_firms.py`) ❌ Cancelled 2026-11-29
+
+> Real ES microdata replaces the synthetic sample (PLAN.md §2.4). Only do this if the team wants a per-firm scatter on the public app, since real firm points can't be deployed. Otherwise skip it.
+
 1. From the public ES dictionary, write the exact codes and answer options for each B variable into `src/greenlend/es_codebook.py`.
 2. Generate about 300 firms by sampling raw answers only, with fixed `random_state` and plausible correlations (e.g. larger firms are more likely to have a credit line).
 3. Run the **same** `green.py` (level="firm").

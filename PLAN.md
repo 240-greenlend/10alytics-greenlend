@@ -13,10 +13,10 @@ Kickoff 29 Nov · Submission deadline **TBC at kickoff (possibly 30 Nov)** · Vo
 |---|---|---|
 | **Must** | **A-Africa**: Inclusion model on Zindi → API → UI, deployed | Public URL works from a phone |
 | **Should** | Fairness check (gender, rural/urban) at `bankable_bar` | Table in `metrics.json` + MODEL_CARD |
-| **Should** | **B**: Finance Gap × Green 2×2, at country level if firm microdata is late | `/firms/matrix` returns quadrants; chart in UI |
+| **Should** | **B**: Finance Gap × Green 2×2 from **ES microdata** (6 countries), deployed as country + cohort aggregates | `/firms/matrix` returns quadrants; chart in UI |
 | **Should** | **A-Global**: same idea on Findex 2025 microdata (140 economies) | Global metrics + Kenya cross-check |
 | **Nice** | **Country Lens**: k-means on Findex + IMF FAS, choropleth, B quadrant overlay | Map page live |
-| **Nice** | B firm-level demo on labelled synthetic sample (see §2.4) | 2×2 of sample firms with "SYNTHETIC" watermark |
+| **Nice** | ~~B firm-level demo on a labelled synthetic sample~~: no longer needed now that real microdata exists (§2.4) | — |
 | **Nice** | LLM explanations | Behind a flag; template text is the default |
 
 **Cut rule:** if A-Africa is not deployed by **~70% of build time** (about hour 25 if the deadline is 30 Nov at 23:59), stop everything below "Should: fairness" and polish A, the video and the slides.
@@ -39,7 +39,7 @@ All raw files live in `dataset/` and stay local. **No raw or row-level data is c
 | **Global Findex 2025 microdata** | `findex_microdata_2025_labelled_update112425.csv` (50 MB) | **A-Global**: scale A worldwide | 144,090 rows, 140 economies. `account` = 1 for 74%. Includes Kenya, Tanzania, Uganda, Ghana, Nigeria. **Rwanda is not included.** Survey weight `wgt`. |
 | **Global Findex 2025 country level** | `Findex_Country_Level.xlsx` (sheets: Notes, Data, Series Table, Updates) | **Country Lens**: inclusion, mobile money, gender gap | — |
 | **IMF Financial Access Survey** | `Financial_Access_Survey.csv` (long format, 32,482 rows, 195 countries, 2004–2025) | **Country Lens**: how much financial infrastructure exists | Already has normalised figures: `TYPE_OF_TRANSFORMATION` = "Per 100,000 adults" / "Per 1,000 adults" / "Per 1,000 square km" |
-| **WB Enterprise Surveys** | ⬜ microdata access pending | **B**: Finance Gap Score + Green Score → 2×2 | Fallback in §2.4 |
+| **WB Enterprise Surveys** | ✅ microdata, 6 countries (KEN 2025, UGA 2025, RWA 2023, TZA 2023, GHA 2023, PHL 2023), 4,302 firms; codebook in [docs/es_codebook.md](docs/es_codebook.md) | **B**: Finance Gap Score + Green Score → 2×2 | Green module reduced: no `ge7b` / `ge8b` (§2.4) |
 | Findex 2025 report | `../9781464822049.pdf` | Source for the unbanked headline figure | — |
 
 ### 2.1 A-Africa (Zindi) — the primary model
@@ -70,78 +70,75 @@ Findex doesn't have every Zindi column, so A-Global is a separate model trained 
 - **FAS indicators:** commercial bank branches per 100k adults, ATMs per 100k adults, and mobile money agent outlets (registered/active) per 100k adults. Filter `SEX = Total`, take the latest non-null year ≤ 2024, and record that year.
 - **Method:** join on ISO3 → impute or drop sparse columns → standardise → k-means (k = 3–5, chosen by silhouette) → Plotly choropleth. Name each cluster by its profile (e.g. "mobile-led, low branches").
 
-### 2.4 Component B — Enterprise Surveys, with two fallbacks
+### 2.4 Component B — Enterprise Surveys microdata (B-1, decided 2026-11-29)
 
-**Plan B-1: firm microdata (if approved in time).**
-- Finance Gap Score candidate variables:
-  - access to finance as an obstacle
-  - has a line of credit or loan
-  - applied for a loan / was rejected
-  - % of working capital financed internally
-- Green Score candidates come from the Green Economy module. Examples from the 2024 Philippines dictionary:
-  - `ge8b`: climate-related measures in the past 3 years
-  - `ge7b`: type of CO2 emissions target
-  - energy-management items
-  - electricity use relative to sales
-- **Verify every variable code and its response options in the Microdata Library dictionary** before coding. Codes and wording differ between survey rounds.
-- **Method:** normalise to 0–1 → published weights → PCA check (does PC1 agree with the weights?) → ±20% weight sensitivity → median split → 2×2.
+**Status:** we have ES microdata for **6 countries, 4,302 firms**: Kenya 2025, Uganda 2025, Rwanda 2023, Tanzania 2023, Ghana 2023 and Philippines 2023. All four Model A countries are covered. Full codebook: [docs/es_codebook.md](docs/es_codebook.md).
 
-**Plan B-2: country-level 2×2 (default if microdata is late). This is real data.**
-- Use the aggregated indicators published on enterprisesurveys.org. The finance side includes "% firms identifying access to finance as a major constraint" and "% firms with a bank loan/line of credit".
-- **To check at kickoff:** whether published *green* aggregates exist, and for which countries. If there are too few, use a reduced Green Score built from what is published, and say so.
-- Plot **countries** on Finance Gap × Green. Message: *"Countries with many credit-constrained firms that already show green practices are where to launch green lending first."*
-- Show it inside **Country Lens** as an overlay or second tab. The voting statistic **Y%** comes from here.
+**What this changes:**
+- **B-1 (firm microdata) is now the plan.** We compute Finance Gap and Green Score **per firm**, then build the 2×2 per country.
+- **B-2 changes source.** The country-level 2×2 is now **aggregated by us from the microdata** (weighted by `wstrict`), not taken from published aggregates. It is still the main deployed view and feeds Country Lens.
+- **B-3 (synthetic firms) is dropped.** Its only job was to stand in for missing microdata. Step 16 is cancelled unless the team wants a per-firm view on the public app (see Data policy).
 
-**Plan B-3: firm-level demo on a labelled synthetic sample (UI only).**
-- Generate about 300 firms that **follow the real ES schema exactly**: the same variable names (`ge8b`, `ge7b`, the finance items) and the same response codes, taken from the public dictionary.
-- Labelling rules: the file name is `firms_SYNTHETIC_sample.parquet`, each row has `is_synthetic = True`, the API returns `"data_source": "synthetic_sample"`, and the UI shows a visible **"Synthetic sample — schema demo only"** banner.
-- **Never** use it for statistics, slides or the voting blurb. Its only job is to prove that the pipeline will run unchanged when real microdata arrives.
+**Findings from the data check (2026-11-29):**
+1. **The Green Economy module is reduced.** Every file has only `ge7` (monitors CO2), `ge8d` (energy-management measures), `ge3` (extreme-weather damage) and `ge3a` (value of that damage). **`ge8b` and `ge7b` are not in these rounds**, so `gs_climate` and `gs_target` are dropped. The Green Score is rebuilt from what exists (§2.5).
+2. **The finance codes come in two layouts.** The 2023 round uses combined `k82` / `k162` (1 loan · 2 line · 3 both · 4 no). The 2025 round splits them into `k82a`/`k82b` and `k162a`/`k162b`. Electricity cost is `n2b` (annual) in 2023 and `c32b` (monthly) in 2025. Solar (`c43`) exists only in 2025. `k8`, `k16` and `k20a` don't exist.
+3. **Shared everywhere:** `idstd`, `wstrict`, `a4a` (sector, 7), `a6a` (size, S/M/L), `k30`, `k17`, `k20a1`, `k3a`, `ge3`, `ge7`, `ge8d`, `c32`, `d2`, `l1`.
+4. Being a discouraged borrower (about 30% of firms) is far more common than being rejected (0–12% of applicants).
 
-### 2.5 Recommended structure for component B
+**Data policy (firm-level = row-level):**
+- The `.dta` files and every per-firm table stay local.
+- Committed and deployed: `green_matrix_country.parquet` (one row per country) and optionally a **sector × size cohort** table with n ≥ 20 firms.
+- A per-firm scatter may appear in local runs and in the demo video only, like the per-person priority list.
 
-The same structure serves B-1 (real firms), B-2 (countries) and B-3 (synthetic firms), so `green.py` is written once.
+### 2.5 Component B structure (codes verified 2026-11-29)
 
-> ⚠️ Variable codes marked **(verify)** are candidates. Confirm each code, question wording and answer options in the Microdata Library dictionary for the survey round you use. ES codes drift between rounds. Only `ge7b` and `ge8b` were read from the 2024 Philippines dictionary.
+`green.py` is written once and works at `level="firm"` (local) and on aggregates (`level="country"` / `"cohort"`). Codes below are checked against the files; answer codes are in [docs/es_codebook.md](docs/es_codebook.md).
 
-#### Firm table (`firms` — one row per firm)
+#### Firm table (`data/processed/es_firms.parquet`, local only)
 
-| Group | Columns | Notes |
-|---|---|---|
-| ID | `idstd` (verify), `country`, `iso3`, `survey_year`, `sector`, `size_class` | Sector and size are needed for fair comparisons |
-| Weight | `wstrict` (verify) | ES sampling weight; use it for every % we report |
-| Finance raw | access-to-finance obstacle (`k30`, 0–4), line of credit/loan (`k8`), applied for loan + outcome, % working capital from internal funds (`k3a`) — all (verify) | Keep the raw codes; never overwrite them |
-| Green raw | `ge8b` climate measures, `ge7b` CO2 target type, CO2 monitoring item, energy-management items, electricity cost, total sales — all (verify) | Same |
-| Derived | `fg_obstacle`, `fg_no_credit`, `fg_rejected`, `fg_self_fin`, **`finance_gap`** · `gs_climate`, `gs_target`, `gs_monitor`, `gs_energy`, `gs_elec`, **`green_score`** · `n_fg_items`, `n_gs_items`, **`quadrant`** | Each component scored 0–1, where 1 means more constrained or greener |
-| Provenance | `data_source` (`es_microdata` \| `es_aggregates` \| `synthetic_sample`), `is_synthetic` | Required on every row |
+| Group | Columns |
+|---|---|
+| ID | `idstd`, `country`, `iso3`, `survey_year`, `sector` (`a4a`), `size_class` (`a6a`), `layout` (`2023` \| `2025`) |
+| Weight | `wstrict` (use it for every % we report) |
+| Finance raw | `k30`; `has_credit` (from `k82`, or from `k82a`/`k82b`); `applied` (from `k162`, or from `k162a`/`k162b`); `k17`; `k20a1`; `k3a` |
+| Green raw | `ge7`, `ge8d`, `elec_cost_annual` (`n2b`, or `c32b` × 12), `sales` (`d2`), `solar` (`c43`, 2025 layout only); `ge3` kept as a climate-risk flag |
+| Derived | `fg_obstacle`, `fg_no_credit`, `fg_rejected`, `fg_self_fin`, **`finance_gap`** · `gs_monitor`, `gs_energy`, `gs_elec`, **`green_score`** · `climate_risk` · `n_fg_items`, `n_gs_items`, **`quadrant`** |
+| Provenance | `data_source = "es_microdata"` (local); aggregates use `"es_microdata_aggregated"` |
+
+Negative codes (−5 … −9) are NA, never values.
 
 #### Finance Gap Score (0–1; higher = more constrained)
 
 | Component | Rule | Weight |
 |---|---|---|
-| `fg_obstacle` | Obstacle severity 0–4 → ÷ 4 | 0.35 |
-| `fg_no_credit` | No line of credit or loan → 1, else 0 | 0.25 |
-| `fg_rejected` | Applied and rejected, **or** didn't apply for reasons other than "no need" (discouraged borrower) → 1 | 0.25 |
-| `fg_self_fin` | % working capital from internal funds ÷ 100 | 0.15 |
+| `fg_obstacle` | `k30` (0–4) ÷ 4 | 0.35 |
+| `fg_no_credit` | No loan and no credit line → 1 (`k82` = 4, or `k82a` = 2 and `k82b` = 2) | 0.25 |
+| `fg_rejected` | Applied and `k20a1` = 3 (rejected), **or** did not apply and `k17` ∈ {2, 3, 4, 5, 6} (discouraged) → 1; else 0 | 0.25 |
+| `fg_self_fin` | `k3a` ÷ 100 | 0.15 |
 
-#### Green Score (0–1; higher = greener practice)
+#### Green Score (0–1; higher = greener practice). Reduced to what the surveys contain.
 
 | Component | Rule | Weight |
 |---|---|---|
-| `gs_climate` | `ge8b`: any climate-related measure in the past 3 years → 1 | 0.30 |
-| `gs_target` | `ge7b`: no target 0 · weaker target type 0.5 · strongest type 1 (set the ordering once the options are confirmed) | 0.20 |
-| `gs_monitor` | Monitors CO2 emissions → 1 | 0.20 |
-| `gs_energy` | Number of energy-management measures ÷ maximum possible | 0.20 |
-| `gs_elec` | Electricity cost ÷ sales, **percentile within country × sector, inverted** (heavy industry isn't penalised just for its sector) | 0.10 |
+| `gs_monitor` | `ge7` = 1 (monitors CO2 emissions) → 1 | 0.35 |
+| `gs_energy` | `ge8d` = 1 (adopted energy-management measures) → 1 | 0.35 |
+| `gs_elec` | Annual electricity cost ÷ sales, **percentile within country × sector, inverted** | 0.30 |
+| ~~`gs_climate`~~, ~~`gs_target`~~ | `ge8b` / `ge7b` are not in these rounds | — |
+| `gs_solar` (sensitivity only) | `c43` = 1. Kenya and Uganda only, so it is **not** in the main score (it would break comparability). Report it as an extra check. | — |
+
+`ge3` (extreme-weather damage) measures **climate risk**, not green practice. Keep it as a separate `climate_risk` flag, e.g. an overlay for the "Monitor environmental risk" quadrant. Never add it to the Green Score.
 
 #### Rules
-- **Missing items:** rescale weights over the components a firm has. If fewer than 3 of 4 (finance) or 3 of 5 (green) are present, the score is NA and the firm is left off the matrix. Report how many firms were dropped.
-- **Quadrant:** split each axis at its survey-weighted median. Use the brief's labels: *Priority for green lending* (high gap, high green), *Support with conditions*, *Sustainable partners*, *Monitor environmental risk*.
+- **Missing items:** rescale weights over the components a firm has. The minimum is **3 of 4** finance items and **2 of 3** green items; below that the score is NA. Report how many firms were dropped.
+- **Quadrant:** split each axis at the **survey-weighted median within each country**, because `wstrict` weights are not comparable across countries. Use the brief's labels: *Priority for green lending* (high gap, high green), *Support with conditions*, *Sustainable partners*, *Monitor environmental risk*.
+- **Ties:** two of the three green items are binary, so many firms share a score. Assign a tie at the median to the lower group and report the share of firms at the median.
 - **Checks (shown in the model card):**
-  1. PC1 of the green components should load in the same direction as the weights.
+  1. PC1 of the green components loads in the same direction as the weights.
   2. Change each weight by ±20%; the share of firms that switch quadrant should be under 10%.
-  3. Also report Y% with equal weights.
-- **B-2 (country level):** same columns with one row per country. Each component is the published % of firms (e.g. `fg_no_credit` = 100 − % with a credit line, ÷ 100). Use the published green aggregates that exist, and apply the same weights and median split across countries.
-- **B-3 (synthetic):** `synth_firms.py` draws raw answers using the real codes, for example the 0–4 obstacle scale and Yes/No/Don't-know codes. It then runs the **same** `green.py`, so the derived columns are computed, never invented.
+  3. Also report Y% with equal weights, and with `gs_solar` added (Kenya, Uganda).
+- **Y%** = weighted share of firms in *Priority for green lending*, per country. The headline uses Kenya.
+- **Country level (deployed):** one row per country with the weighted mean of each component. The country 2×2 splits at the median across the 6 countries.
+- **Cohort level (optional, deployed):** country × sector × size with n ≥ 20 firms (unweighted count), using weighted means.
 
 ---
 
@@ -158,7 +155,7 @@ flowchart TB
     FM[Findex 2025<br/>microdata]
     FC[Findex 2025<br/>country xlsx]
     FAS[IMF FAS CSV]
-    ES[Enterprise Surveys<br/>microdata · aggregates · synthetic]
+    ES[Enterprise Surveys microdata<br/>6 countries · local only]
   end
 
   subgraph ETL["② ETL + validation · src/greenlend/etl_*.py"]
@@ -293,7 +290,6 @@ The same API can be embedded in a lending app. Add auth, a Postgres decision sto
 │   ├── presets.py        hand-made "Amina's customers" sample profiles
 │   ├── explain.py        SHAP → template sentences (+ optional LLM)
 │   ├── green.py          Finance Gap, Green Score, PCA, sensitivity, quadrants (firm or country)
-│   ├── synth_firms.py    schema-faithful synthetic sample generator (labelled)
 │   ├── countries.py      k-means + cluster naming
 │   ├── service.py        GreenLendService: score, explain, cohorts, presets (used by API and UI fallback)
 │   └── api.py            thin FastAPI wrapper over service.py
@@ -320,10 +316,10 @@ Fill in owners at kickoff.
 | 2 | **A-Africa** | | LogReg baseline → LightGBM (class weights) → CV PR-AUC, ROC-AUC, recall@top-10% → fairness by gender × location → SHAP → OOF scores → priority cohorts (n ≥ 20) + local per-person list | Artifacts, **X%** statistic |
 | 3 | **A-Global** | | Same pipeline on Findex harmonised features with `wgt`; global + by-region + Kenya metrics; Kenya driver comparison | `model_a_global`, comparison chart |
 | 4 | **Explanations** | | Top-3 positive / top-3 negative SHAP → phrase map → sentence + product rule, job before phone (formal job → salary account; farming/self-employed → agri input loan / micro-loan, via mobile money if phone; phone → mobile-money wallet; else group savings) | `explain()` |
-| 5 | **B (Green)** | | Kickoff: check ES microdata and published green aggregates → B-2 country 2×2 → (B-1 if data arrives) → B-3 synthetic generator from the dictionary | `green_matrix_country.parquet`, **Y%** statistic |
+| 5 | **B (Green)** | | ES microdata (6 countries) → `etl_es.py` harmonises the 2023/2025 layouts → `green.py` per firm → 2×2 per country → aggregates (country, optional cohorts) | `green_matrix_country.parquet`, **Y%** statistic |
 | 6 | **Country Lens** | | Findex country + FAS features → k-means → choropleth + B-2 overlay | `country_clusters.parquet` |
 | 7 | **API** | | `service.py` holds the logic; FastAPI + Pydantic wrap it (endpoints below); every response includes `model_version` + `data_source`; UI falls back to the service in-process | `service.py`, `api.py` + tests |
-| 8 | **UI** | | 3 Streamlit pages; Accept / Edit / Reject log; filters: country, gender, urban/rural; synthetic banner | `app/` |
+| 8 | **UI** | | 3 Streamlit pages; Accept / Edit / Reject log; filters: country, gender, urban/rural; `data_source` caption under every chart | `app/` |
 | 9 | **Deploy and QA** | | API on Render, UI on Streamlit Cloud; phone test; warm `/health` before the demo | Public URLs |
 | 10 | **Story** | | README, MODEL_CARD, 8–10 slides, 2–3 min video, voting blurb (X%, Y%, both from real data) | Submission pack |
 
@@ -332,8 +328,9 @@ Fill in owners at kickoff.
 POST /score    {model:"africa"|"global", country, age, education, job, location, has_phone, household_size?, ...}
            →   {inclusion_score (0–1, ranking), score_type:"ranking_score", segment:"underserved_likely"|"banked_like"|"low", model_version, data_source}
 POST /explain  same body → {positives, negatives, text, suggested_product, source:"template"|"llm"}
-GET  /firms/matrix?level=country|firm
-           →   [{id, name, finance_gap, green_score, quadrant, data_source:"es_aggregates"|"es_microdata"|"synthetic_sample"}]
+GET  /firms/matrix?level=country|cohort&country=
+           →   [{id, name, level, country, sector?, size_class?, n_firms, finance_gap, green_score, quadrant,
+                 share_priority, climate_risk, data_source:"es_microdata_aggregated"}]   (no level=firm on the deployed API)
 GET  /countries → [{iso3, cluster, cluster_name, account_pct, mobile_money_pct, gender_gap, branches_100k, agents_100k, fas_year}]
 GET  /cohorts?country=&location=&phone=&job=&limit=50
            →   [{cohort_id, country, location_type, cellphone_access, job_type, n_unbanked (≥ 20), share_look_bankable (0–1),
@@ -355,8 +352,8 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 | **28/11** | Zindi ETL + EDA; LogReg baseline with CV | `metrics.json` v0 |
 | **28/11** | LightGBM + SHAP + OOF priority list; `/score` + `/explain`; page 1 working locally | Score a profile end to end |
 | **29/11** | **Deploy A-Africa**; Priority Portfolio page; fairness table | ✅ **Must-have done** (cut-rule checkpoint) |
-| **29/11** | B-2 country 2×2 (Y%); A-Global; Country Lens if on track | Real Y% statistic |
-| **29/11** | B-3 synthetic demo (only if everything above is done); README, MODEL_CARD, slides, video; phone test | — |
+| **29/11** | B from ES microdata: firm scores → country 2×2 (Y%); A-Global; Country Lens if on track | Real Y% statistic |
+| **29/11** | README, MODEL_CARD, slides, video; phone test (B-3 synthetic demo dropped) | — |
 | **Deadline −3h** | **Submit.** Freeze scope. | Confirmation received |
 | 30 Nov–4 Dec | Share the live demo link; bug fixes only if rules allow; swap in ES microdata if approved and allowed | — |
 | 5–6 Dec | If in the top 10: rehearse (live demo within 60 s), Q&A on data, bias and synthetic labelling | — |
@@ -386,7 +383,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 | Zindi data is 2016–18 | State it; use A-Global (2024) as the up-to-date cross-check |
 | Zindi codings differ by country (EDA): Tanzania urban/rural looks inverted; `job_type` categories missing in TZ/UG | Keep `country` as a feature so trees learn the interactions; no hand-fixing; skip TZ location in explanations; per-country job map for Findex harmonisation; document in MODEL_CARD |
 | Zindi test file has no labels | CV + holdout on Train only |
-| ES microdata not approved | B-2 country 2×2 from published aggregates, stated openly |
+| ES green module is thin (only `ge7`, `ge8d`; no `ge7b`/`ge8b`) | Green Score from 3 items, stated openly; PCA, ±20% and equal-weight checks; solar as a sensitivity check |
 | Published green aggregates are thin | Reduced Green Score from what exists; list the countries covered; call it a proxy |
 | Synthetic data mistaken for real | File name, `is_synthetic` column, API `data_source`, UI banner, never used in statistics |
 | "Green Score is made up" | Publish formula and weights, PCA check, sensitivity test |
@@ -400,7 +397,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 2. Does the official case study provide its own data?
 3. Owners for workstreams 1–10, and who presents.
 4. Findex codebook: phone-ownership variable in `con*`, and missing-value codes.
-5. Enterprise Surveys: microdata status; which green indicators are published as country aggregates; exact codes and options for `ge7b`, `ge8b` and the finance items in the chosen survey round.
+5. ~~Enterprise Surveys: microdata status and exact codes.~~ **Answered 2026-11-29:** microdata for 6 countries; codes in [docs/es_codebook.md](docs/es_codebook.md). Still open for Refilwe: commit a sector × size cohort table (needs an allow-list change), or the country table only?
 6. ✅ **Decided (2026-11-28): option (a), with a cohort view instead of a per-person list.**
    - No per-person priority list is deployed. The full list stays local-only and appears in the demo video.
    - `artifacts/priority_cohorts.parquet` (committed) groups the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level` instead of `job_type`). Columns: `n_unbanked`, `share_look_bankable` (X% as a 0–1 share), `avg_score`, `suggested_product`, `representative_profile` (mode of each categorical feature, rounded median of numeric ones), `data_source`. Cohorts with fewer than 20 people are suppressed.

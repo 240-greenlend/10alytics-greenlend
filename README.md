@@ -26,7 +26,14 @@ pip install -r requirements.txt && pip install -e .     # versions are pinned: t
 | `dataset/findex_microdata_2025_labelled_update112425.csv` | World Bank, Global Findex 2025 microdata (update of 2025-11-24) | [World Bank Microdata Library](https://microdata.worldbank.org) → search "Global Findex 2025" (registration required) | 2026-11-28 |
 | `dataset/Findex_Country_Level.xlsx` | World Bank, Global Findex 2025 country-level database | [worldbank.org/en/publication/globalfindex](https://www.worldbank.org/en/publication/globalfindex) → Data | 2026-11-28 |
 | `dataset/Financial_Access_Survey.csv` | IMF, Financial Access Survey (FAS 9.0.0) | [data.imf.org](https://data.imf.org) → Financial Access Survey → export all countries, all years (CSV) | 2026-11-28 |
-| *(pending)* | World Bank, Enterprise Surveys | [enterprisesurveys.org](https://www.enterprisesurveys.org) | — |
+| `dataset/es-Kenya-2025-full-data.dta` | World Bank, Enterprise Surveys, Kenya 2025 (full data, Stata) | [World Bank Microdata Library](https://microdata.worldbank.org) or [enterprisesurveys.org](https://www.enterprisesurveys.org) → Data → Kenya 2025 (registration required) | 2026-11-28 |
+| `dataset/es-Uganda-2025-full-data.dta` | Same, Uganda 2025 | Same | 2026-11-28 |
+| `dataset/es-Rwanda-2023-full-data.dta` | Same, Rwanda 2023 | Same | 2026-11-28 |
+| `dataset/es-Tanzania-2023-full-data.dta` | Same, Tanzania 2023 | Same | 2026-11-28 |
+| `dataset/es-Ghana-2023-full-data.dta` | Same, Ghana 2023 | Same | 2026-11-28 |
+| `dataset/es-Philippines-2023-full-data.dta` | Same, Philippines 2023 | Same | 2026-11-28 |
+
+Enterprise Surveys variables, layouts and codes: [docs/es_codebook.md](docs/es_codebook.md).
 
 Then check that your files match the ones the team used. Each file's size and sha256 are recorded in [`artifacts/manifest.json`](artifacts/manifest.json):
 
@@ -50,7 +57,8 @@ Rules: no raw or row-level data in git, an explicit allow-list for `artifacts/` 
 | `artifacts/*.json` | ✅ | `manifest.json` (raw-data hashes, model versions, sha256 of every artifact, library versions), `metrics.json` | — |
 | `artifacts/priority_cohorts.parquet` | ✅ | Unbanked cohorts (country × location × phone × job), n ≥ 20 | `zindi_financial_inclusion_africa` → Zindi |
 | `artifacts/country_clusters.parquet` | ✅ | Country-level clusters | `worldbank_findex_2025_country` + `imf_fas` → Findex country-level, IMF FAS |
-| `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green | `es_aggregates` → Enterprise Surveys (pending) |
+| `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green, aggregated from ES microdata (weighted) | `es_microdata_aggregated` → Enterprise Surveys |
+| `data/processed/es_firms.parquet` | ❌ | Per-firm ES scores (row-level), local only | — |
 | `artifacts/priority_list.parquet` | ❌ | Per-person list, local runs only | — |
 | `artifacts/decisions.sqlite` | ❌ | Accept / Edit / Reject log | — |
 
