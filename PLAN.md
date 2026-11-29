@@ -55,14 +55,15 @@ Findex doesn't have every Zindi column, so A-Global is a separate model trained 
 | Concept | Zindi | Findex 2025 |
 |---|---|---|
 | Rural/urban | `location_type` | `urbanicity` |
-| Phone | `cellphone_access` | `con*` phone-ownership item (**check codebook**) |
+| Phone | `cellphone_access` | `con1` (1 Yes · 2 No · 3 DK · 4 refused), confirmed from the data |
 | Age | `age_of_respondent` | `age` |
 | Education (3 levels) | `education_level` (collapse) | `educ` |
 | Work | `job_type` (collapse) | `emp_in` |
-| Income | — | `inc_q` |
+| Income | — | `inc_q` (quintile; categorical, because Lesotho has none) |
 | Gender (audit only) | `gender_of_respondent` | `female` |
 
 - **Excluded from Findex (they follow from having an account):** `account_fin`, `account_mob`, `dig_account`, `borrowed`, `saved`, `receive_*`, `merchantpay_dig`, `pay_utilities`, `domestic_remittances`, `anydigpayment`, all `fin*`, `fh*`. Map "don't know" and "refused" codes to missing.
+- **Result (Step 13, 2026-11-29):** 144,090 adults in 140 economies, weighted. LightGBM hold-out ROC-AUC 0.877 (Kenya 0.80). Metrics are in `artifacts/metrics_global.json`; serving through `/score` is still a TODO.
 - **Kenya cross-check:** compare which features drive the score in the two models for Kenya. Zindi is 2016–2018 and Findex is 2024, so the base rates differ a lot. Present this as "inclusion has moved; the drivers are stable (or not)". It also makes a good slide.
 
 ### 2.3 Country Lens (Findex country level + IMF FAS)

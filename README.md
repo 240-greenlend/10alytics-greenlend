@@ -54,7 +54,7 @@ Rules: no raw or row-level data in git, an explicit allow-list for `artifacts/` 
 | `dataset/` | ❌ | Raw downloads | — |
 | `data/processed/` | ❌ | Cleaned row-level tables; rebuild with `make etl` | — |
 | `artifacts/model_a_*.joblib` | ✅ | Trained model pipelines (no training rows; SHAP explainer rebuilt at startup) | Zindi / Findex microdata |
-| `artifacts/*.json` | ✅ | `manifest.json` (raw-data hashes, model versions, sha256 of every artifact, library versions), `metrics.json` | — |
+| `artifacts/*.json` | ✅ | `manifest.json` (raw-data hashes, model versions, sha256 of every artifact, library versions), `metrics.json` (Model A Africa), `metrics_global.json` (A-Global) | — |
 | `artifacts/priority_cohorts.parquet` | ✅ | Unbanked cohorts (country × location × phone × job), n ≥ 20 | `zindi_financial_inclusion_africa` → Zindi |
 | `artifacts/country_clusters.parquet` | ✅ | Country-level clusters | `worldbank_findex_2025_country` + `imf_fas` → Findex country-level, IMF FAS |
 | `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green, aggregated from ES microdata (weighted) | `es_microdata_aggregated` → Enterprise Surveys |
@@ -69,6 +69,7 @@ make check-data   # verify downloads
 make etl          # dataset/ → data/processed/
 make pipeline     # ETL + train + priority → artifacts/ (always in this order)
 make verify       # rerun train + priority in a temp folder; must reproduce artifacts/ exactly
+make global       # Findex ETL + A-Global (Step 13) → model_a_global.joblib, metrics_global.json, docs/kenya_driver_comparison.png
 make test         # includes tests/test_artifacts.py: hashes, versions, allow-list, budget
 ```
 
