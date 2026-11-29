@@ -15,7 +15,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ✅ | — | ES microdata check: codebook, PLAN/BUILD_STEPS update, TODOs | Hà | 29/11 04:00 | 29/11 13:00 | Branch `data/enterprise-surveys`: **open a PR and merge it** so Refilwe starts from `main` |
 | ✅ | 9 | FastAPI + tests | Ramsey | 29/11 03:00 | 29/11 12:00 | Merged (PR #3, 28/11). `api.py` + `tests/test_api.py`; gender blocked with `extra="forbid"` |
 | ✅ | 11a | Deploy the API to Render; set up a ping to keep it awake | Ramsey | 29/11 06:00 | 29/11 15:00 | Merged (PR #4). Live at `greenlend-api.onrender.com`. `keep-awake.yml` pings `/health` every 10 min (last runs green). `LLM_ENABLED` and the API key are still to set (Step 17) |
-| ☐ | 12 | **B from ES microdata** (6 countries): `etl_es.py`, `green.py`, Y%, sensitivity checks | Refilwe | 29/11 10:00 | 29/11 19:00 | Not started (no branch yet). ES data checked and the plan updated on branch `data/enterprise-surveys` (not merged yet). Microdata replaces published aggregates; read [docs/es_codebook.md](docs/es_codebook.md). Lock the green matrix column list by 06:00 UTC (draft in BUILD_STEPS 12.5) |
+| ✅ | 12 | **B from ES microdata**: `etl_es.py`, `green.py`, Y%, sensitivity checks | Refilwe | 29/11 10:00 | 29/11 19:00 | Branch `step12/green-matrix`, PR #7. Green Score includes electricity intensity. **Y% 23.2%**, 5 African countries, 3,300 firms, max 1.9% switch under ±20% |
 | 🟡 | 10 | Streamlit: Home, Score a Profile, Priority Portfolio (build from the contract / local mode first) | Ramsey | 29/11 12:00 | 29/11 21:00 | Branch `step10/streamlit-integrations`, no PR yet: Score + Portfolio pages, `api_client.py` (API first, local fallback), phone bottom nav, `tests/test_app.py` |
 | ☐ | 11b | Deploy the UI to Streamlit Cloud; test on a phone | Ramsey | 29/11 14:00 | 29/11 23:00 | ⛳ Must-have milestone. Set `LLM_ENABLED` and the API key on Render |
 | ⛳ | — | **Must-have milestone** (latest cut-rule point: 29/11 17:00 UTC) | Everyone | 29/11 14:00 | 29/11 23:00 | On track: API live; UI (10, 11b) left |
@@ -64,16 +64,17 @@ Key facts:
   - Only after the ⛳ milestone is safe. The UI does not need it for the demo; the Kenya chart is the slide.
 
 ### #TODO Refilwe
-- [ ] Pull branch `data/enterprise-surveys`. Get the six `es-*.dta` files from Hà (they are not in git) into `dataset/`, then run `make check-data` (all must be `OK`).
-- [ ] Read [docs/es_codebook.md](docs/es_codebook.md), especially §3 (two layouts) and §4 (negative codes = NA).
-- [ ] **By 06:00 UTC:** lock the `green_matrix_country.parquet` column list (draft in BUILD_STEPS 12.5) and send it to Ramsey.
-- [ ] `src/greenlend/etl_es.py`: harmonise the 2023 and 2025 layouts → `data/processed/es_firms.parquet` (local). Add `make etl-es` and `tests/test_etl_es.py` (row counts per country, the same columns from both layouts).
-- [ ] `src/greenlend/green.py`: Finance Gap (4 items) and Green Score (3 items: `ge7`, `ge8d`, electricity cost ÷ sales). Weighted median split **within each country**. `ge3` → separate `climate_risk` flag, never part of the score.
-- [ ] Checks → `artifacts/green_checks.json`: PC1 vs weights, ±20% sensitivity (< 10% of firms switch), equal-weight Y%, Y% with solar (Kenya, Uganda), firms dropped per country, ties at the median.
-- [ ] **Y% per country** (weighted share in "Priority for green lending"); the headline uses Kenya.
-- [ ] Write `artifacts/green_matrix_country.parquet` (`data_source = "es_microdata_aggregated"`). Run `check_table` and `artifacts.finalize()`; `make test` must stay green.
-- [ ] Decide with Hà: also commit a sector × size cohort table (n ≥ 20)? It needs a new allow-list line in `.gitignore` **and** `artifacts.COMMITTED_PATTERNS`.
-- [ ] `app/components/green_matrix.py` (Step 14). The deployed app shows country points and cohort bubbles; firm points appear only in local runs and the video.
+- [x] Pull branch `data/enterprise-surveys`. Get the six `es-*.dta` files from Hà (they are not in git) into `dataset/`, then run `make check-data` (all must be `OK`).
+- [x] Read [docs/es_codebook.md](docs/es_codebook.md), especially §3 (two layouts) and §4 (negative codes = NA).
+- [x] Column list of `green_matrix_country.parquet` locked (BUILD_STEPS 12.5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
+- [x] `src/greenlend/etl_es.py`: 2023 and 2025 layouts mapped → `data/processed/es_firms.parquet` (local); `make green`; `tests/test_etl_es.py`.
+- [x] `src/greenlend/green.py`: Finance Gap (4 items), Green Score (`ge7` 0.35, `ge8d` 0.35, electricity intensity 0.30), pooled weighted median (each country weighted equally), strictly above = high. No `climate_risk` flag (team decision).
+- [x] Electricity intensity added (`n2b` in 2023, `c32b` × 12 in 2025, ÷ `d2`): coverage 85–99% per country.
+- [x] Checks → `artifacts/green_checks.json`: PC1 (agrees with the weights), ±20% sensitivity (max 1.9%), equal-weight Y% (21.3%), Y% by size, `gs_elec` coverage.
+- [x] **Y%** = 23.2% pooled; per country Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%.
+- [x] `artifacts/green_matrix_country.parquet` (`data_source = "es_microdata"`) passes `check_table`; registered in the manifest; `make test` green.
+- [x] Decided: country table only, no cohort table.
+- [ ] `app/components/green_matrix.py` (Step 14). The deployed app shows country points; firm points appear only in local runs and the video.
 - [ ] LIMITS.md section D:
   - D1: firm data is now real, but thin on green items;
   - D2: Green Score from 3 items, no `ge7b` / `ge8b`;
@@ -81,9 +82,9 @@ Key facts:
   - add: 2023 vs 2025 rounds, Rwanda's small sample (358 firms), Philippines is outside East Africa.
 
 ### #TODO Ramsey
-- [ ] Add `GET /firms/matrix?level=country|cohort&country=` to `api.py`. It returns rows of `green_matrix_country.parquet` (and the cohort table if it exists). **There is no `level=firm`** on the deployed API: firm data is row-level. Agree the fields with Hà **before** coding. Draft in PLAN.md §5: `id, name, level, country, sector?, size_class?, n_firms, finance_gap, green_score, quadrant, share_priority, climate_risk, data_source`.
-- [ ] Tests: `level=firm` returns 422; every row has `data_source = "es_microdata_aggregated"`; the `country=` filter works; cohort rows have `n_firms >= 20`.
+- [ ] Add `GET /firms/matrix?country=` to `api.py`. It returns the rows of `green_matrix_country.parquet`, and there is **no firm-level endpoint**. Fields (final, PLAN.md §5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
+- [ ] Tests: every row has `data_source = "es_microdata"`; the `country=` filter works; `n_firms >= 20` on every row; shares are in [0, 1].
 - [ ] Deploy: **no ES `.dta` files** on Render or Streamlit Cloud. Only the committed artifacts are needed.
-- [ ] Page 2: call Refilwe's `green_matrix.py` component. Show `data_source` under the chart. Headline: "Y% of Kenyan firms are a priority for green lending", with a country selector.
+- [ ] Page 2: call Refilwe's `green_matrix.py` component. Show `data_source` under the chart. Headline: "Y% of firms are a priority for green lending" (23.2% across 5 African countries), with a country selector.
 - [ ] Drop any "Synthetic sample" banner or B-3 work. Step 16 is cancelled.
 - [ ] Slides and video: use Y% from `green_matrix_country.parquet` / `green_checks.json` only, never from the per-firm local view.

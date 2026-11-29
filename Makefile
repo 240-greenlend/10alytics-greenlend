@@ -18,6 +18,9 @@ global: etl-findex train-global
 priority:
 	python -m greenlend.priority
 
+green:
+	python -m greenlend.etl_es
+
 train-quick:
 	python -m greenlend.train_a --model africa --quick --out-dir /tmp/greenlend-quick
 
@@ -38,4 +41,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: check-data etl etl-findex train-global global train priority train-quick inspect pipeline verify api ui test
+.PHONY: check-data etl etl-findex train-global global train priority green train-quick inspect pipeline verify api ui test

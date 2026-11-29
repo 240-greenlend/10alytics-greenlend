@@ -113,6 +113,14 @@
     }
   },
   "artifacts": {
+    "green_checks.json": {
+      "sha256": "fd83fecb1b8e2b4c913fcee15c3a9e806cd27c27c189e3d947e22e22b3b31c7a",
+      "bytes": 4107
+    },
+    "green_matrix_country.parquet": {
+      "sha256": "d9501547d58dda8c2e4d10623c45aa7958c00ea0464333dad066b786ec263f26",
+      "bytes": 8168
+    },
     "metrics.json": {
       "sha256": "ca0d712d2ef1d3c3df5ede255df454b8acb6e1edb471cd12191a24fd70b8577a",
       "bytes": 20976

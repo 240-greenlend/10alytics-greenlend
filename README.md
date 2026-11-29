@@ -57,7 +57,7 @@ Rules: no raw or row-level data in git, an explicit allow-list for `artifacts/` 
 | `artifacts/*.json` | ✅ | `manifest.json` (raw-data hashes, model versions, sha256 of every artifact, library versions), `metrics.json` (Model A Africa), `metrics_global.json` (A-Global) | — |
 | `artifacts/priority_cohorts.parquet` | ✅ | Unbanked cohorts (country × location × phone × job), n ≥ 20 | `zindi_financial_inclusion_africa` → Zindi |
 | `artifacts/country_clusters.parquet` | ✅ | Country-level clusters | `worldbank_findex_2025_country` + `imf_fas` → Findex country-level, IMF FAS |
-| `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green, aggregated from ES microdata (weighted) | `es_microdata_aggregated` → Enterprise Surveys |
+| `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green, aggregated from ES microdata (weighted) | `es_microdata` → Enterprise Surveys |
 | `data/processed/es_firms.parquet` | ❌ | Per-firm ES scores (row-level), local only | — |
 | `artifacts/priority_list.parquet` | ❌ | Per-person list, local runs only | — |
 | `artifacts/decisions.sqlite` | ❌ | Accept / Edit / Reject log | — |
