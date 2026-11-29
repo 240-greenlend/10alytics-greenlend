@@ -469,7 +469,29 @@ services:
 
 ✅ **Done when:** Y% (per country) and the sensitivity results exist; `green_matrix_country.parquet` passes `check_table`; every row has `data_source`; no firm-level file is tracked by git.
 
-### Step 13 — A-Global on Findex 2025 🔀
+### Step 13 — A-Global on Findex 2025 🔀 🟡 Items 1–4 done 2026-11-29 · item 5 TODO
+
+> **Done (branch `step13/A-Global-Findex`):**
+> - `etl_findex.py` (`make etl-findex`) reads **only** 13 raw columns, so no account-derived column can leak. Output: 144,090 rows, **140 economies**, nothing dropped (`data/processed/findex_clean.parquet`, local).
+>   - Codes were confirmed from the data: `urbanicity` 1 Rural / 2 Urban, `con1` 1 Yes / 2 No (3 DK, 4 refused), `educ` 1–3, `emp_in` 1 in / 2 out of the workforce, `female` 1 = female.
+>   - Missing, don't-know and refused answers become an `Unknown` level.
+>   - Income is **categorical**: Lesotho has no `inc_q` at all, so a numeric column would have dropped the whole economy.
+> - `train_global.py` (`make train-global`, or `python -m greenlend.train_a --model global`) uses the same pipeline builder with the survey weight `wgt`. CV, the winner choice and all metrics are weighted.
+>   - Writes `artifacts/model_a_global.joblib` and **`artifacts/metrics_global.json`**: a separate file, so Model A Africa's `metrics.json` and `make verify` stay unchanged.
+>   - Writes `manifest.models.global`.
+> - Results (hold-out 28,818, weighted):
+>   - **LightGBM** PR-AUC 0.945 (base 0.707) · ROC-AUC **0.877**; LogReg ROC-AUC 0.866.
+>   - By region, ROC-AUC ranges from 0.81 to 0.89.
+>   - Kenya ROC-AUC 0.80 (n 201, base 88%) · Tanzania 0.75 · Uganda 0.80. Rwanda is not in Findex 2025.
+>   - recall@10% is uninformative here: with a 71% base rate its maximum is 0.14.
+> - **Kenya driver comparison** → `docs/kenya_driver_comparison.png`:
+>   - Zindi 2016–18 (account rate 25%): phone 27% · education 20% · household role 17% · work 15% · age 14% · rural/urban 6%.
+>   - Findex 2024 (account rate 90%): work 28% · education 24% · phone 18% · income 16% · age 11% · rural/urban 3%.
+>   - Story: "Phones were the gateway; now that 90% of Kenyans are included, work, education and income decide who is still left out."
+> - Tests: `tests/test_etl_findex.py`, `tests/test_train_global.py`. The SHAP of the global model adds up to its log-odds.
+>
+> **TODO, item 5:** `model: "global"` in `/score` is **not done** (see TASKS.md). It needs a second `ProfileIn` with the Findex fields, `GreenLendService` loading `model_a_global.joblib`, a bar for the global model, and a contract update agreed with Ramsey.
+
 1. `etl_findex.py`:
    - read the microdata
    - keep only the allowed columns (PLAN.md §2.2) plus `wgt`, `female` and `account`
@@ -495,6 +517,23 @@ services:
 
 ✅ **Done when:** the demo script steps 4–5 can be shown from the deployed app.
 
+> **Code ready 2026-11-29** (Refilwe; fixes by Hà on branch `step14-15/green-ui-country-lens`):
+> - **Files:** `app/components/green_matrix.py` is the UI; `src/greenlend/green_view.py` shapes the data and is tested in `tests/test_green_view.py`.
+> - **Page 2 (Ramsey) only needs:**
+> ```python
+> from components.green_matrix import render_green_matrix, render_fairness_table
+> render_green_matrix()
+> with st.expander("Fairness check"):
+>     render_fairness_table()
+> ```
+> - **`render_green_matrix()`:**
+>   - country selector (default Kenya) with headline **"17% of Kenya's firms are a priority for green lending (1,024 firms surveyed, 2025)"**; the pooled 23% for 5 countries is the second line;
+>   - 2×2 with one dot per country (size = firms), the chosen country outlined, median lines, quadrant labels and the top right shaded;
+>   - stacked bar of firm shares per quadrant;
+>   - the Green Score caption is read from `green_checks.json → green_items_used` (3 items), so it can't go stale.
+> - **`render_fairness_table()`:** fairness at `bankable_bar` from `metrics.json`, with a warning when the recall gap is over 10 pts (gender, location and gender × location today).
+> - **Data:** `data_source` is shown under every chart. The components read committed artifacts only, so they work in local mode.
+
 ---
 
 ## Phase 3 · Nice-to-have
@@ -515,6 +554,18 @@ services:
    - answer to "where next?": countries in the Priority quadrant **and** a mobile-led cluster
 
 ✅ **Done when:** the map renders on the deployed app and each cluster has a one-line description.
+
+> **Code ready 2026-11-29** (Refilwe; Rwanda fix by Hà):
+> - **Files:** `src/greenlend/countries.py`, `app/pages/3_Country_Lens.py`, `tests/test_countries.py`. `make countries` runs `make green` first, then writes `artifacts/country_clusters.parquet` and `country_clusters.json`.
+> - **Scope:** Sub-Saharan Africa by default (`--all` for every economy). Across all economies, mobile money is missing for 43% of countries, so the 30% rule would drop it and "mobile-led" would disappear.
+> - **Features:** account %, mobile money % and gender gap (Findex 2024); branches, ATMs and mobile money agents per 100k (FAS, latest year ≤ 2024). The three FAS counts are log-transformed before scaling. ISO3 comes from the FAS series code, so no name matching is needed.
+> - **Clusters:** k = 4 (silhouette 0.30), fitted on 35 countries:
+>   - *Mid inclusion, mobile-led, wide gender gap* (17): Kenya, Ghana, Uganda, Tanzania;
+>   - *Mid inclusion, many branches* (5): e.g. South Africa;
+>   - *Low inclusion, many branches* (6);
+>   - *Low inclusion, few branches* (7).
+> - **Rwanda:** there is no Findex survey after 2017. Rwanda is placed in the nearest cluster afterwards (`km.predict`, same scaling): `cluster_fit_on = "assigned_from_older_data"`. It is not used to fit the clusters and is never "where next". This fallback applies only to green-matrix countries with a survey from 2017 or later.
+> - **Where next = Tanzania:** it is in the Priority quadrant and in a mobile-led cluster.
 
 ### Step 16 — B-3 synthetic firm demo (`synth_firms.py`) ❌ Cancelled 2026-11-29
 

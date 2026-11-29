@@ -138,7 +138,9 @@ def _join(parts: list[str]) -> str:
 class Explainer:
     """Per-feature contributions (log-odds) for the saved pipeline."""
 
-    def __init__(self, pipe):
+    def __init__(self, pipe, features: list[str] | None = None):
+        """`features`: the pipeline's input columns (default: Model A Africa's 9)."""
+        self.features = list(features or schemas.MODEL_FEATURES)
         self.pre = pipe.named_steps["pre"]
         self.model = pipe.named_steps["model"]
         names = list(self.pre.get_feature_names_out())
@@ -157,13 +159,12 @@ class Explainer:
             raise TypeError(f"cannot explain a {type(self.model).__name__} (e.g. a calibrated model); "
                             "explain the uncalibrated winner instead")
 
-    @staticmethod
-    def _group_columns(names: list[str]) -> dict[str, list[int]]:
+    def _group_columns(self, names: list[str]) -> dict[str, list[int]]:
         """Map each original feature to the indexes of its transformed columns."""
-        groups: dict[str, list[int]] = {f: [] for f in schemas.MODEL_FEATURES}
+        groups: dict[str, list[int]] = {f: [] for f in self.features}
         for i, name in enumerate(names):
             body = name.split("__", 1)[1]
-            owner = next((f for f in schemas.MODEL_FEATURES if body == f or body.startswith(f + "_")), None)
+            owner = next((f for f in self.features if body == f or body.startswith(f + "_")), None)
             if owner is None:
                 raise ValueError(f"cannot map transformed column {name!r} to a feature")
             groups[owner].append(i)
@@ -171,7 +172,7 @@ class Explainer:
 
     def contributions(self, X: pd.DataFrame) -> pd.DataFrame:
         """One row per profile, one column per original feature (log-odds)."""
-        Xt = self.pre.transform(X[schemas.MODEL_FEATURES])
+        Xt = self.pre.transform(X[self.features])
         if self.kind == "tree_shap":
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", UserWarning)  # SHAP's LightGBM output-format notice

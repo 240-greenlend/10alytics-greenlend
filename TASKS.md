@@ -19,10 +19,10 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | 🟡 | 10 | Streamlit: Home, Score a Profile, Priority Portfolio (build from the contract / local mode first) | Ramsey | 29/11 12:00 | 29/11 21:00 | Branch `step10/streamlit-integrations`, no PR yet: Score + Portfolio pages, `api_client.py` (API first, local fallback), phone bottom nav, `tests/test_app.py` |
 | ☐ | 11b | Deploy the UI to Streamlit Cloud; test on a phone | Ramsey | 29/11 14:00 | 29/11 23:00 | ⛳ Must-have milestone. Set `LLM_ENABLED` and the API key on Render |
 | ⛳ | — | **Must-have milestone** (latest cut-rule point: 29/11 17:00 UTC) | Everyone | 29/11 14:00 | 29/11 23:00 | On track: API live; UI (10, 11b) left |
-| ☐ | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | |
+| 🟡 | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | Branch `step13/A-Global-Findex`. Items 1–4 done: ETL, weighted LightGBM (ROC-AUC 0.877, 140 economies), region and Kenya metrics, `docs/kenya_driver_comparison.png`. **Item 5 (`model: "global"` in `/score`) not done**, see #TODO Hà |
 | ☐ | — | Backup demo video recorded on the deployed app | Ramsey | 29/11 16:00 | 30/11 01:00 | |
-| ☐ | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | ES quadrant tab uses `green_matrix_country.parquet` (6 ES countries) |
-| ☐ | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Write it as the component `app/components/green_matrix.py`; Ramsey only calls it from page 2 |
+| 🟡 | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | Branch `step14-15/green-ui-country-lens`, PR to open. 35 SSA countries, k = 4, where next = Tanzania. Rwanda (Findex 2017) is placed, not fitted. ES tab = 5 countries. Map not deployed yet: Ramsey adds the page to `st.navigation` |
+| 🟡 | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Component ready on `step14-15/green-ui-country-lens`: country selector (default Kenya, 17%), 2×2, stacked shares, fairness table. Waiting for Ramsey to call it from page 2 |
 | ☐ | 17 | LLM layer: 3 s timeout, fall back to the template, label "AI-written" | Hà | 29/11 20:00 | 30/11 05:00 | Module `llm.py`, called from `explain.py` |
 | ☐ | 18 | README + MODEL_CARD (draft) | Refilwe | 29/11 22:00 | 30/11 07:00 | |
 | ☐ | 19 | Slides (draft) + call-to-vote pitch | Ramsey | 29/11 22:00 | 30/11 07:00 | |
@@ -54,6 +54,15 @@ Key facts:
 - **Two finance layouts.** 2023 files use combined `k82` / `k162`; 2025 files (Kenya, Uganda) use split `k82a`/`k82b` and `k162a`/`k162b`. Electricity cost is `n2b` (annual) in 2023 and `c32b` (monthly) in 2025.
 - **Data policy.** The `.dta` files and every per-firm table stay local. Only aggregates go into git: the country table, and cohorts with n ≥ 20 only if added to the allow-list.
 
+### #TODO Hà
+- [ ] **Step 13 item 5, not done:** serve A-Global through the API (`/score` with `model: "global"`).
+  - `schemas.py` / `api.py`: a second `ProfileIn` with the Findex fields: `economy` (ISO3, 140 values from `metrics_global.json`), `location_type`, `phone`, `education`, `work`, `income`, `age` 15–100. Keep `extra="forbid"`, so gender is still rejected.
+  - `service.py`: load `model_a_global.joblib`, add `Explainer(pipe, schemas.GLOBAL_FEATURES)`, and choose the bar for the global model (per economy, as for Africa).
+  - Phrases in `explain.py` for the global features. `suggest_product` needs `job_type`, so it needs a global version.
+  - Update `docs/api_contract.md` and **agree it with Ramsey first** (adding keys is fine; changing `ProfileIn` is not).
+  - Tests: `model="global"` → 200 with the Findex fields; Zindi fields → 422.
+  - Only after the ⛳ milestone is safe. The UI does not need it for the demo; the Kenya chart is the slide.
+
 ### #TODO Refilwe
 - [x] Pull branch `data/enterprise-surveys`. Get the six `es-*.dta` files from Hà (they are not in git) into `dataset/`, then run `make check-data` (all must be `OK`).
 - [x] Read [docs/es_codebook.md](docs/es_codebook.md), especially §3 (two layouts) and §4 (negative codes = NA).
@@ -65,7 +74,9 @@ Key facts:
 - [x] **Y%** = 23.2% pooled; per country Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%.
 - [x] `artifacts/green_matrix_country.parquet` (`data_source = "es_microdata"`) passes `check_table`; registered in the manifest; `make test` green.
 - [x] Decided: country table only, no cohort table.
-- [ ] `app/components/green_matrix.py` (Step 14). The deployed app shows country points; firm points appear only in local runs and the video.
+- [x] `app/components/green_matrix.py` (Step 14): country points, selector, stacked shares, fairness table. Firm points (local or video only) not done; optional.
+- [x] `countries.py` + `pages/3_Country_Lens.py` (Step 15). Rwanda placed from Findex 2017.
+- [ ] Review Hà's fixes on `step14-15/green-ui-country-lens`: caption read from `green_items_used`, country selector, Rwanda fallback.
 - [ ] LIMITS.md section D:
   - D1: firm data is now real, but thin on green items;
   - D2: Green Score from 3 items, no `ge7b` / `ge8b`;
@@ -76,6 +87,7 @@ Key facts:
 - [ ] Add `GET /firms/matrix?country=` to `api.py`. It returns the rows of `green_matrix_country.parquet`, and there is **no firm-level endpoint**. Fields (final, PLAN.md §5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
 - [ ] Tests: every row has `data_source = "es_microdata"`; the `country=` filter works; `n_firms >= 20` on every row; shares are in [0, 1].
 - [ ] Deploy: **no ES `.dta` files** on Render or Streamlit Cloud. Only the committed artifacts are needed.
-- [ ] Page 2: call Refilwe's `green_matrix.py` component. Show `data_source` under the chart. Headline: "Y% of firms are a priority for green lending" (23.2% across 5 African countries), with a country selector.
+- [ ] Add `app/pages/3_Country_Lens.py` to `PAGES` in `app/Home.py`. `st.navigation` turns off the auto `pages/` folder, so the page won't show otherwise. Or move it to `app_pages/country_lens.py`.
+- [ ] Page 2: call Refilwe's `green_matrix.py` component. Show `data_source` under the chart. The component already has the per-country headline and selector. Use `render_fairness_table()` in place of the inline fairness table.
 - [ ] Drop any "Synthetic sample" banner or B-3 work. Step 16 is cancelled.
 - [ ] Slides and video: use Y% from `green_matrix_country.parquet` / `green_checks.json` only, never from the per-firm local view.
