@@ -425,6 +425,19 @@ services:
 
 > **Changed 2026-11-29:** we now have ES **microdata** for 6 countries (4,302 firms), so this step builds the 2×2 per firm (B-1) instead of from published country aggregates (B-2). Read [docs/es_codebook.md](docs/es_codebook.md) first: it lists the real codes, the two survey layouts and the weighted first look. Formulas: PLAN.md §2.5.
 
+> **Code ready (2026-11-29), switched to B-1 (firm microdata):** `src/greenlend/green.py`, `src/greenlend/etl_es.py`, `tests/test_green.py`, `tests/test_etl_es.py`, `make green`. Needs `dataset/es-<Country>-<year>-full-data.dta` (Kenya 2025, Uganda 2025, Tanzania 2023, Rwanda 2023, Ghana 2023; `--all` adds non-African rounds). Writes `artifacts/green_matrix_country.parquet` + `artifacts/green_checks.json` and adds both to `manifest.json → artifacts`. The firm-level table goes to `data/processed/es_firms.parquet` (local only).
+>
+> **What changed vs the plan:**
+> - **Reduced Green Score:** only `ge7` (monitors CO2) and `ge8d` (energy-management measures) exist in every round, 0.5 each. `ge8b` / `ge7b` aren't in these rounds, and `n2b` (electricity cost) is missing in the 2025 rounds, so it would score countries on different items.
+> - **Strictly above the median counts as high.** The green median is 0, so "high green" = at least one green practice.
+> - **Each country counts equally:** `wstrict` is rescaled per country (raw weights put ~80% on Tanzania + Uganda).
+> - Credit and application codes differ by round (2023 `k82` / `k162`; 2025 `k82a`+`k82b` / `k162a`+`k162b`); mapped per file.
+>
+> **Results (first run, 5 African countries, 3,300 firms, 65 dropped):**
+> - **Y% = 17.3%** of firms are "Priority for green lending" (15.9% with equal weights).
+> - ±20% weight sensitivity: max 1.9% of firms switch quadrant (target < 10%).
+> - By country (share of firms in Priority): Tanzania 39.9% · Uganda 21.8% · Kenya 11.2% · Rwanda 7.7% · Ghana 6.7%.
+
 0. **Get the data:** the six `dataset/es-<Country>-<year>-full-data.dta` files (not in git). `make check-data` must say `OK` for all of them; their hashes are already in `manifest.json`.
 1. **`etl_es.py`** reads each `.dta` with `pd.read_stata(..., convert_categoricals=False)` and keeps the raw codes.
    - Turn negative codes (−5 … −9) into NA.

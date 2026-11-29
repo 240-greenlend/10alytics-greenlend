@@ -1,0 +1,159 @@
+{
+  "level": "firm",
+  "data_source": [
+    "es_microdata"
+  ],
+  "n_rows": 3300,
+  "n_dropped_too_few_items": 65,
+  "fg_median": 0.5,
+  "gs_median": 0.0,
+  "y_share": 0.1732,
+  "y_share_equal_weights": 0.1586,
+  "pc1_green": {
+    "loadings": {
+      "gs_monitor": 0.707,
+      "gs_energy": 0.707
+    },
+    "explained_variance": 0.751,
+    "agrees_with_weights": true
+  },
+  "sensitivity": {
+    "runs": [
+      {
+        "axis": "finance_gap",
+        "component": "fg_obstacle",
+        "factor": 0.8,
+        "share_switched": 0.0034
+      },
+      {
+        "axis": "finance_gap",
+        "component": "fg_obstacle",
+        "factor": 1.2,
+        "share_switched": 0.0062
+      },
+      {
+        "axis": "finance_gap",
+        "component": "fg_no_credit",
+        "factor": 0.8,
+        "share_switched": 0.0192
+      },
+      {
+        "axis": "finance_gap",
+        "component": "fg_no_credit",
+        "factor": 1.2,
+        "share_switched": 0.0161
+      },
+      {
+        "axis": "finance_gap",
+        "component": "fg_rejected",
+        "factor": 0.8,
+        "share_switched": 0.0173
+      },
+      {
+        "axis": "finance_gap",
+        "component": "fg_rejected",
+        "factor": 1.2,
+        "share_switched": 0.0164
+      },
+      {
+        "axis": "finance_gap",
+        "component": "fg_self_fin",
+        "factor": 0.8,
+        "share_switched": 0.0006
+      },
+      {
+        "axis": "finance_gap",
+        "component": "fg_self_fin",
+        "factor": 1.2,
+        "share_switched": 0.0034
+      },
+      {
+        "axis": "green_score",
+        "component": "gs_monitor",
+        "factor": 0.8,
+        "share_switched": 0.0
+      },
+      {
+        "axis": "green_score",
+        "component": "gs_monitor",
+        "factor": 1.2,
+        "share_switched": 0.0
+      },
+      {
+        "axis": "green_score",
+        "component": "gs_energy",
+        "factor": 0.8,
+        "share_switched": 0.0
+      },
+      {
+        "axis": "green_score",
+        "component": "gs_energy",
+        "factor": 1.2,
+        "share_switched": 0.0
+      }
+    ],
+    "max_share_switched": 0.0192,
+    "under_10pct": true
+  },
+  "weights": {
+    "finance_gap": {
+      "fg_obstacle": 0.35,
+      "fg_no_credit": 0.25,
+      "fg_rejected": 0.25,
+      "fg_self_fin": 0.15
+    },
+    "green_score": {
+      "gs_monitor": 0.5,
+      "gs_energy": 0.5
+    },
+    "min_items": {
+      "finance_gap": 3,
+      "green_score": 2
+    }
+  },
+  "plan": "B-1",
+  "countries": {
+    "Tanzania": {
+      "survey_year": 2023,
+      "n_firms": 576,
+      "y_share": 0.3989
+    },
+    "Uganda": {
+      "survey_year": 2025,
+      "n_firms": 599,
+      "y_share": 0.2185
+    },
+    "Kenya": {
+      "survey_year": 2025,
+      "n_firms": 1021,
+      "y_share": 0.112
+    },
+    "Rwanda": {
+      "survey_year": 2023,
+      "n_firms": 358,
+      "y_share": 0.0766
+    },
+    "Ghana": {
+      "survey_year": 2023,
+      "n_firms": 681,
+      "y_share": 0.067
+    }
+  },
+  "weighting": "wstrict rescaled so each country's firms sum to 1 (every country counts equally)",
+  "y_share_by_size": {
+    "Large": 0.1749,
+    "Medium": 0.1998,
+    "Small": 0.1694,
+    "Unknown": 0.1065
+  },
+  "green_items_used": [
+    "ge7 monitors CO2 emissions",
+    "ge8d adopted energy-management measures"
+  ],
+  "green_items_not_available": [
+    "ge8b climate measures",
+    "ge7b CO2 target",
+    "n2b electricity cost (missing in 2025 rounds)"
+  ],
+  "y_definition": "survey-weighted share of firms with finance_gap above the pooled median (0.500) and green_score above the pooled median (0.00), i.e. at least one green practice"
+}
