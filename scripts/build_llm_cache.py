@@ -79,7 +79,11 @@ def build(svc: GreenLendService, out: Path, n_cohorts: int | None = DEFAULT_COHO
         text, reason = llm.generate(t["text"], t["suggested_product"], client=client, timeout=timeout)
         if text is None:
             counts["failed"] += 1
-            log(f"✗ {item['id']}  {item['label']}: {reason} (template will be used)")
+            detail = f" - {llm._state.last_error}" if reason.startswith("error:") and llm._state.last_error else ""
+            log(f"✗ {item['id']}  {item['label']}: {reason}{detail} (template will be used)")
+            if reason.startswith("error:") and counts["new"] == 0 and counts["failed"] >= 3:
+                log("Stopping: the first calls all failed with an API error. File left unchanged; fix it, then re-run.")
+                return {**counts, "stopped": True}
             continue
         counts["new"] += 1
         entries.append({

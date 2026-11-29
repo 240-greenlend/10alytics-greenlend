@@ -234,3 +234,13 @@ def test_approved_prebuilt_reaches_the_service(svc, builder, tmp_path):
     llm._state.client = FakeClient(error=RuntimeError("must not be called"))
     r = svc.explain(PRESETS[0]["profile"])
     assert r["source"] == "llm" and "What lifts the score" in r["text"]
+
+
+def test_build_stops_early_on_api_errors_and_keeps_the_file(svc, builder, tmp_path):
+    out = tmp_path / "rewrites.json"
+    out.write_text('{"entries": []}')
+    msgs = []
+    counts = builder.build(svc, out, n_cohorts=2, client=FakeClient(error=RuntimeError("credit balance is too low")),
+                           log=msgs.append)
+    assert counts["stopped"] and counts["failed"] == 3
+    assert "credit balance is too low" in msgs[0] and out.read_text() == '{"entries": []}'

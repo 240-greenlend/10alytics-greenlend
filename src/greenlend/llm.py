@@ -117,6 +117,7 @@ class _State:
         self.pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="llm")
         self.prebuilt: dict[str, str] = {}          # template sha256 -> reviewed rewrite
         self.prebuilt_file: str | None = None
+        self.last_error: str | None = None           # message of the last API error (never the key)
 
 
 _state = _State()
@@ -178,7 +179,8 @@ def generate(template: str, product: str, client=None, timeout: float | None = N
         log.info("LLM rewrite timed out after %.1fs; using the template", limit)
         return None, "timeout"
     except Exception as exc:  # noqa: BLE001 - API, network or auth error → template
-        log.info("LLM rewrite failed (%s); using the template", type(exc).__name__)
+        _state.last_error = str(getattr(exc, "message", None) or exc)[:300]
+        log.info("LLM rewrite failed (%s: %s); using the template", type(exc).__name__, _state.last_error)
         return None, f"error:{type(exc).__name__}"
     if text is None:
         return None, "stopped"                       # refusal / cut-off, counted in _call
