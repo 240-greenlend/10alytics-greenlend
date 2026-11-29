@@ -10,8 +10,10 @@ st.set_page_config(page_title="GreenLend", page_icon=":material/eco:", layout="w
 api_client.wake_api_in_background()  # nudge a sleeping Render API; never waits
 ui.sign_in_gate()
 
-# (file, title, short nav label, icon, tooltip). Score is the landing page.
+# (file, title, short nav label, icon, tooltip). Home is the landing page.
 PAGES = [
+    ("app_pages/home.py", "Home", "Home", ":material/home:",
+     "Where to start today: quick score, top groups to approach, and your decisions."),
     ("app_pages/score.py", "Score a profile", "Score", ":material/person_search:",
      "Score one person, read why, then accept, edit or reject the suggestion."),
     ("app_pages/portfolio.py", "Priority portfolio", "Portfolio", ":material/groups:",

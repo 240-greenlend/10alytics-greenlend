@@ -77,6 +77,9 @@ with st.form("profile", border=True):
     submitted = st.form_submit_button("Score this person", type="primary",
                                       icon=":material/query_stats:", key="score_btn")
 
+if st.session_state.pop("auto_score", False):  # sent here by Quick score on Home
+    submitted = True
+
 if submitted:
     p = profile()
     pick = st.session_state.get("preset_pick")

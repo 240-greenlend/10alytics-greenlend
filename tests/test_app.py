@@ -48,7 +48,7 @@ def test_sign_in_asks_for_a_name_then_welcomes():
     at.text_input(key="sign_in_name").input("Ramsey")
     at.button(key="sign_in_btn").click().run()
     assert at.session_state["officer"] == "Ramsey"
-    assert at.title[0].value == "Score a profile"
+    assert at.title[0].value == "Home"
     assert any("Welcome, **Ramsey**" in m.value for m in at.markdown)
 
 
@@ -59,11 +59,36 @@ def test_sign_out_returns_to_sign_in():
     assert not at.title
 
 
-def test_app_opens_on_score_page_with_local_footer():
+def test_app_opens_on_home_with_local_footer():
     at = run()
-    assert at.title[0].value == "Score a profile"
+    assert at.title[0].value == "Home"
     assert any("Local mode" in c.value for c in at.caption)
     assert not at.sidebar.children  # one navigation only: no sidebar
+
+
+def test_home_shows_top_groups_and_headline():
+    at = run()
+    assert any(s.value == "Top groups to approach" for s in at.subheader)
+    assert at.button(key="open_0") and not at.button(key="home_score").value
+    assert any("look bankable" in m.label for m in at.metric)
+
+
+def test_home_quick_score_opens_score_page_with_a_result():
+    at = run()
+    at.selectbox(key="home_pick").set_value("preset-wanjiru").run()
+    at.button(key="home_score").click().run()
+    assert not at.exception
+    assert at.title[0].value == "Score a profile"
+    assert at.session_state["form_country"] == "Kenya"
+    assert any("/ 100" in m.value for m in at.metric)
+
+
+def test_home_open_group_filters_the_portfolio():
+    at = run()
+    at.button(key="open_0").click().run()
+    assert not at.exception
+    assert at.title[0].value == "Priority portfolio"
+    assert at.session_state["f_country"] in ("Kenya", "Rwanda", "Tanzania", "Uganda")
 
 
 def test_no_persona_in_the_ui():
@@ -76,7 +101,7 @@ def test_no_persona_in_the_ui():
 def test_single_nav_has_one_link_per_page():
     at = run()
     nav = at.get_by_key("app_nav")
-    assert len(nav.children) == 2
+    assert len(nav.children) == 3
 
 
 # --- score page -------------------------------------------------------------------
