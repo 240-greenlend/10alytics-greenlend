@@ -517,6 +517,23 @@ services:
 
 ✅ **Done when:** the demo script steps 4–5 can be shown from the deployed app.
 
+> **Code ready 2026-11-29** (Refilwe; fixes by Hà on branch `step14-15/green-ui-country-lens`):
+> - **Files:** `app/components/green_matrix.py` is the UI; `src/greenlend/green_view.py` shapes the data and is tested in `tests/test_green_view.py`.
+> - **Page 2 (Ramsey) only needs:**
+> ```python
+> from components.green_matrix import render_green_matrix, render_fairness_table
+> render_green_matrix()
+> with st.expander("Fairness check"):
+>     render_fairness_table()
+> ```
+> - **`render_green_matrix()`:**
+>   - country selector (default Kenya) with headline **"17% of Kenya's firms are a priority for green lending (1,024 firms surveyed, 2025)"**; the pooled 23% for 5 countries is the second line;
+>   - 2×2 with one dot per country (size = firms), the chosen country outlined, median lines, quadrant labels and the top right shaded;
+>   - stacked bar of firm shares per quadrant;
+>   - the Green Score caption is read from `green_checks.json → green_items_used` (3 items), so it can't go stale.
+> - **`render_fairness_table()`:** fairness at `bankable_bar` from `metrics.json`, with a warning when the recall gap is over 10 pts (gender, location and gender × location today).
+> - **Data:** `data_source` is shown under every chart. The components read committed artifacts only, so they work in local mode.
+
 ---
 
 ## Phase 3 · Nice-to-have
@@ -537,6 +554,18 @@ services:
    - answer to "where next?": countries in the Priority quadrant **and** a mobile-led cluster
 
 ✅ **Done when:** the map renders on the deployed app and each cluster has a one-line description.
+
+> **Code ready 2026-11-29** (Refilwe; Rwanda fix by Hà):
+> - **Files:** `src/greenlend/countries.py`, `app/pages/3_Country_Lens.py`, `tests/test_countries.py`. `make countries` runs `make green` first, then writes `artifacts/country_clusters.parquet` and `country_clusters.json`.
+> - **Scope:** Sub-Saharan Africa by default (`--all` for every economy). Across all economies, mobile money is missing for 43% of countries, so the 30% rule would drop it and "mobile-led" would disappear.
+> - **Features:** account %, mobile money % and gender gap (Findex 2024); branches, ATMs and mobile money agents per 100k (FAS, latest year ≤ 2024). The three FAS counts are log-transformed before scaling. ISO3 comes from the FAS series code, so no name matching is needed.
+> - **Clusters:** k = 4 (silhouette 0.30), fitted on 35 countries:
+>   - *Mid inclusion, mobile-led, wide gender gap* (17): Kenya, Ghana, Uganda, Tanzania;
+>   - *Mid inclusion, many branches* (5): e.g. South Africa;
+>   - *Low inclusion, many branches* (6);
+>   - *Low inclusion, few branches* (7).
+> - **Rwanda:** there is no Findex survey after 2017. Rwanda is placed in the nearest cluster afterwards (`km.predict`, same scaling): `cluster_fit_on = "assigned_from_older_data"`. It is not used to fit the clusters and is never "where next". This fallback applies only to green-matrix countries with a survey from 2017 or later.
+> - **Where next = Tanzania:** it is in the Priority quadrant and in a mobile-led cluster.
 
 ### Step 16 — B-3 synthetic firm demo (`synth_firms.py`) ❌ Cancelled 2026-11-29
 
