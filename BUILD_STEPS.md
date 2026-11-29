@@ -450,23 +450,22 @@ services:
    - Validate with Pandera, then write `data/processed/es_firms.parquet` (**local only**: it is under `data/processed/`).
    - Add a `make etl-es` target and `tests/test_etl_es.py`. The tests check that both layouts give the same columns and that row counts match the codebook (KEN 1,024 · UGA 605 · RWA 358 · TZA 600 · GHA 713 · PHL 1,002).
 2. **`green.py`:** implement PLAN.md §2.5 **once**.
-   - Finance Gap from 4 items; Green Score from 3 items (`ge7`, `ge8d`, electricity cost ÷ sales). `ge7b` / `ge8b` don't exist in these rounds.
-   - Rescale weights when items are missing; minimum 3/4 finance items and 2/3 green items.
-   - Quadrant: weighted median **within each country**.
-   - `ge3` → `climate_risk` flag, kept out of the score.
+   - Finance Gap from 4 items; Green Score from 2 items (`ge7`, `ge8d`, 0.5 each). `ge7b` / `ge8b` don't exist in these rounds. Electricity intensity is an open question (TASKS).
+   - Rescale weights when items are missing; minimum 3/4 finance items and 2/2 green items.
+   - Weights: `wstrict` rescaled so each country sums to 1. Quadrant: **pooled** weighted median; strictly above counts as high.
+   - `ge3` is not used.
 3. **Checks** → `artifacts/green_checks.json`:
    - PC1 loadings vs the weights
    - ±20% weight sensitivity: % of firms that change quadrant
    - Y% with equal weights
-   - Y% with `gs_solar` added (Kenya, Uganda)
-   - firms dropped for missing items, per country
-   - share of firms tied at the median
-4. **Y% = weighted share of firms in "Priority for green lending"**, per country. The headline uses Kenya.
+   - firms dropped for missing items
+   - Y% by size class
+4. **Y% = weighted share of firms in "Priority for green lending"**: pooled, and per country in the country table.
 5. **Aggregates (the only B files in git):**
-   - `artifacts/green_matrix_country.parquet`: one row per country, `data_source = "es_microdata_aggregated"`, `n_firms`, the component means, `finance_gap`, `green_score`, `quadrant` (median across the 6 countries), `share_priority` (= Y%), `climate_risk`.
-   - *Optional:* `green_matrix_cohorts.parquet` (country × sector × size, n ≥ 20 firms). This needs a new allow-list line in `.gitignore` **and** `artifacts.COMMITTED_PATTERNS`; check with Hà first.
-   - Before writing: `check_table(df) == []`. Then `artifacts.finalize()` so `make test` stays green.
-6. API: `GET /firms/matrix?level=country|cohort&country=` (Ramsey). There is no `level=firm` on the deployed API.
+   - `artifacts/green_matrix_country.parquet`: one row per country, columns `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source` (`"es_microdata"`).
+   - `artifacts/green_checks.json`: Y%, PCA, sensitivity, weights, per-country Y%.
+   - Before writing: `check_table(df) == []`. Both files are registered in `manifest.json → artifacts`.
+6. API: `GET /firms/matrix?country=` (Ramsey) returns the rows of `green_matrix_country.parquet`. There is no firm-level endpoint.
 
 ✅ **Done when:** Y% (per country) and the sensitivity results exist; `green_matrix_country.parquet` passes `check_table`; every row has `data_source`; no firm-level file is tracked by git.
 
@@ -489,10 +488,9 @@ services:
 
 ### Step 14 — Fairness and green matrix in the UI
 - Page 2: add the B 2×2 as a Plotly scatter: x = green_score, y = finance_gap, median lines, quadrant labels, top-right shaded.
-  - **Deployed:** one point per country, plus cohort bubbles sized by `n_firms` if the cohort table exists.
+  - **Deployed:** one point per country (bubble size `n_firms`); stacked shares per quadrant from `share_*_firms`.
   - **Local / video only:** firm points from `es_firms.parquet`.
   - Headline: **"Y% of Kenyan firms are a priority for green lending"**, plus a per-country selector.
-  - Show `climate_risk` (share of firms with weather damage) in the hover.
 - Show `data_source` under every chart.
 
 ✅ **Done when:** the demo script steps 4–5 can be shown from the deployed app.
