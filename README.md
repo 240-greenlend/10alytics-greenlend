@@ -72,5 +72,14 @@ make verify       # rerun train + priority in a temp folder; must reproduce arti
 make test         # includes tests/test_artifacts.py: hashes, versions, allow-list, budget
 ```
 
+**Optional AI-written explanations (Step 17):** off by default. To try them locally:
+
+```bash
+export ANTHROPIC_API_KEY=...        # or run `ant auth login`
+LLM_ENABLED=true make api           # /explain returns source "llm" when Claude's rewrite passes the guardrail
+```
+
+Any timeout (3 s), error or rejected rewrite falls back to the template text. `/health → llm` shows the counters. On Render, set `ANTHROPIC_API_KEY` as a secret, then `LLM_ENABLED=true`.
+
 **Changing a library version:** the model is a pickle, so `scikit-learn` and `LightGBM` must match the versions in `manifest.json → environment`. To upgrade, edit the pins in `requirements.txt`, then run `make pipeline` and commit both together.
 ```

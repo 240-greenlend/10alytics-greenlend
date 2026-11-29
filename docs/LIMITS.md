@@ -256,6 +256,9 @@ For the presenter and anyone answering judges' questions. Each limit has:
 - **How:** the top 3 features pushing the score up and the top 3 pushing it down (SHAP, summed per original feature; they add up exactly to the model's score). They are phrased as "signals that raise / lower the score", never "because".
 - **Left out on purpose:** country (market context; the bar is already per country), and urban/rural for Tanzania (inverted flag, A2).
 - **Limit:** the wording is simple. Without the LLM it can sound repetitive, but it never invents a reason that isn't in the SHAP output.
+- **Optional AI rewrite (Step 17, off by default):** Claude rephrases the template paragraph. It is shown only if it keeps the exact score and product and avoids banned words ("probability", "%", "because", gender words); otherwise, or after 3 s, the template is shown. The UI labels it "AI-written".
+  - **Privacy:** when it is on, the template paragraph (no gender, no IDs) is sent to Anthropic's API.
+  - **If asked "Can the AI make things up?":** "It can only rephrase. A code check rejects any rewrite that changes the score or product or uses probability language, and then we show the template."
 - **Limit:** SHAP shows what the *model* relies on, not what causes account ownership (B3). "Has no mobile phone" as a barrier doesn't mean a phone alone opens an account.
 
 ---

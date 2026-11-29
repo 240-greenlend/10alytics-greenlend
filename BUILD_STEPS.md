@@ -528,13 +528,24 @@ services:
 
 ✅ **Done when:** the banner is visible, and the API response carries `data_source: "synthetic_sample"`.
 
-### Step 17 — LLM explanation layer (optional)
+### Step 17 — LLM explanation layer (optional) ✅ Done 2026-11-29 (branch `step17/llm-layer`)
+
+> **Done:** `src/greenlend/llm.py`, called from `service.explain()` (not `explain.py`, so the local per-person list never calls an API).
+> - **Claude** through the official `anthropic` SDK (pinned `anthropic==2.14.0`). Model `claude-opus-5-5` at effort `low` (short rewrite), with server-side refusal fallback (`fallbacks: "default"`).
+> - **Template first, always.** The LLM only rephrases it. **Hard 3 s wall-clock deadline**, `max_retries=0`. Any error, timeout, refusal or cut-off → the template (`source: "template"`).
+> - **Guardrail** (`llm.check`): the rewrite must keep the exact score ("89/100") and product name, stay ≤ 700 characters, and contain no "probability", "chance", "%", "because", "repay" or gender words. Otherwise → the template.
+> - **Privacy:** only the template paragraph is sent. No gender, no IDs, no raw profile.
+> - Rewrites are cached in memory (512 entries), so a repeated preset or cohort click costs one call.
+> - `/health` has a new `llm` block: `enabled`, `model`, `timeout_s`, and counters (`used`, `timeout`, `rejected:*`, …).
+> - Config: `LLM_ENABLED` (default off), `LLM_MODEL`, `LLM_TIMEOUT`, and `ANTHROPIC_API_KEY` (or `LLM_API_KEY`) as a Render secret. `render.yaml` lists them, with the key as `sync: false`.
+> - Tests: `tests/test_llm.py`, offline with a fake client (success, disabled, timeout, API error, refusal, guardrail, cache, contract unchanged).
+> - **Still to do:** Ramsey shows an "AI-written" tag when `source == "llm"`. Hà sets the key on Render and switches `LLM_ENABLED` on after the ⛳ milestone.
 1. In `explain.py`, after the template text: if `LLM_ENABLED`, send the template plus the SHAP list with an instruction like "Rewrite in two plain sentences for a loan officer. Don't add facts."
 2. Hard timeout of 3 s and catch every exception → return the template with `source: "template"`.
 3. The UI shows a small "AI-written" or "Template" tag.
 4. Keep the API key in Render env vars only.
 
-✅ **Done when:** turning `LLM_ENABLED` off, or using a wrong key, still gives a working demo.
+✅ **Done when:** turning `LLM_ENABLED` off, or using a wrong key, still gives a working demo. (Covered by `tests/test_llm.py`; a wrong key → `error:AuthenticationError` in `/health → llm.stats`, template shown.)
 
 ---
 

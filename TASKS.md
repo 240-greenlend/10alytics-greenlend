@@ -23,10 +23,10 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ☐ | — | Backup demo video recorded on the deployed app | Ramsey | 29/11 16:00 | 30/11 01:00 | |
 | ☐ | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | ES quadrant tab uses `green_matrix_country.parquet` (6 ES countries) |
 | ☐ | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Write it as the component `app/components/green_matrix.py`; Ramsey only calls it from page 2 |
-| ☐ | 17 | LLM layer: 3 s timeout, fall back to the template, label "AI-written" | Hà | 29/11 20:00 | 30/11 05:00 | Module `llm.py`, called from `explain.py` |
+| ✅ | 17 | LLM layer: 3 s timeout, fall back to the template, label "AI-written" | Hà | 29/11 20:00 | 30/11 05:00 | Branch `step17/llm-layer`: `llm.py` (Claude `claude-opus-5-5`, effort low), called from `service.explain()`; guardrail + cache; off by default. **Ramsey:** show an "AI-written" tag when `source == "llm"` |
 | ☐ | 18 | README + MODEL_CARD (draft) | Refilwe | 29/11 22:00 | 30/11 07:00 | |
 | ☐ | 19 | Slides (draft) + call-to-vote pitch | Ramsey | 29/11 22:00 | 30/11 07:00 | |
-| ☐ | 17 | Hà merges the LLM layer and sets the API key on Render | Hà | 30/11 01:00 | 30/11 10:00 | |
+| ☐ | 17 | Hà merges the LLM layer and sets the API key on Render | Hà | 30/11 01:00 | 30/11 10:00 | Set the `ANTHROPIC_API_KEY` secret, then `LLM_ENABLED=true`. Check `/health → llm.stats.used` grows, and that `source: "llm"` appears |
 | ❄️ | — | **Code freeze**: bug fixes only after this point | Everyone | 30/11 04:00 | 30/11 13:00 | |
 | ☐ | 18 | README + MODEL_CARD final (Hà re-checks the numbers) | Refilwe + Hà | 30/11 05:00 | 30/11 14:00 | |
 | ☐ | 19 | Final slides + 2–3 minute video recorded on the deployed app | Ramsey | 30/11 07:30 | 30/11 16:30 | |

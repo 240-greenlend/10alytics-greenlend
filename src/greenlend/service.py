@@ -6,7 +6,8 @@ answer. The contract is docs/api_contract.md; keep the two in sync.
 
 What is real today and what is a stub (see `health()["stubs"]`):
 - score()    REAL: model_a_africa.joblib + bankable_bar from metrics.json
-- explain()  REAL: SHAP top-3 reasons + template text + product rule (Step 7)
+- explain()  REAL: SHAP top-3 reasons + template text + product rule (Step 7);
+             optional Claude rewrite when LLM_ENABLED (Step 17, source "llm")
 - cohorts()  REAL from artifacts/priority_cohorts.parquet (Step 6); falls back to
              3 stub rows only if that file is missing
 - presets()  REAL: hand-made profiles from presets.py
@@ -35,7 +36,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from greenlend import artifacts, schemas
+from greenlend import artifacts, llm, schemas
 from greenlend.explain import Explainer, explain_rows, suggest_product
 from greenlend.presets import PRESETS
 
@@ -254,7 +255,13 @@ class GreenLendService:
         clean = validate_profile(profile)
         detail = explain_rows(self.explainers[model], pd.DataFrame([clean]), [result["inclusion_score"]],
                               [result["bankable_bar"]], self.bar_policy)[0]
-        return to_builtin({**result, **detail, "source": "template"})
+        source = "template"
+        # Step 17: optional rewrite. The template is always built first; any LLM problem
+        # (off, timeout, error, guardrail) keeps it. Only the paragraph is sent.
+        rewritten = llm.rewrite(detail["text"], detail["suggested_product"])
+        if rewritten:
+            detail["text"], source = rewritten, "llm"
+        return to_builtin({**result, **detail, "source": source})
 
     def cohorts(self, country: str | None = None, location: str | None = None,
                 phone: str | None = None, job: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
@@ -283,6 +290,7 @@ class GreenLendService:
             "environment_ok": not any(k in artifacts.STRICT_PACKAGES for k in self.version_mismatches),
             "version_mismatches": {k: {"saved_with": a, "running": b}
                                    for k, (a, b) in self.version_mismatches.items()},
+            "llm": llm.status(),
         }
 
 
