@@ -174,6 +174,9 @@ def load_cohorts(path: Path) -> list[dict[str, Any]]:
     return to_builtin(df[COHORT_COLUMNS].to_dict("records"))
 
 
+LLM_PREBUILT_FILE = "llm/rewrites.json"
+
+
 class GreenLendService:
     def __init__(self, artifact_dir: str | Path | None = None):
         self.artifact_dir = Path(artifact_dir or os.environ.get("ARTIFACT_DIR") or DEFAULT_ARTIFACT_DIR)
@@ -214,6 +217,9 @@ class GreenLendService:
         else:
             self._cohorts = _stub_cohorts()
             self.stubs.append("cohorts")
+
+        # Step 17: reviewed, pre-built rewrites for presets / top cohorts (scripts/build_llm_cache.py).
+        llm.load_prebuilt(self.artifact_dir / LLM_PREBUILT_FILE)
 
         # Hash every artifact that changes an answer, so /health changes when any of them does.
         self.artifact_hashes = {p.name: _sha256(p) for p in (model_path, metrics_path, cohort_path)

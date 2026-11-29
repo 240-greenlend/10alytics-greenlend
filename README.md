@@ -75,9 +75,21 @@ make test         # includes tests/test_artifacts.py: hashes, versions, allow-li
 **Optional AI-written explanations (Step 17):** off by default. To try them locally:
 
 ```bash
-export ANTHROPIC_API_KEY=...        # or run `ant auth login`
-LLM_ENABLED=true make api           # /explain returns source "llm" when Claude's rewrite passes the guardrail
+cp .env.example .env                # .env is gitignored; paste the key into ANTHROPIC_API_KEY=
+                                    # and set LLM_ENABLED=true
+make api                            # the Makefile loads .env; /explain returns source "llm" when the rewrite passes the guardrail
 ```
+
+**Pre-built rewrites for the demo:** so the presets and top cohorts don't wait on (or pay for) a live call, generate them once, read them, and commit them:
+
+```bash
+make llm-cache ARGS="--dry-run"     # see the templates that would be sent (no call)
+make llm-cache                      # presets + top 10 cohorts → artifacts/llm/rewrites.json
+# read every entry; set "reviewed": true on the good ones (or ARGS="--approve" for all)
+git add artifacts/llm/rewrites.json
+```
+
+Only reviewed entries whose template is unchanged are served (`source: "llm"`, instant, survives restarts); `/health → llm.prebuilt` shows how many. Re-running keeps unchanged entries; after retraining, changed templates get new rewrites.
 
 Any timeout (3 s), error or rejected rewrite falls back to the template text. `/health → llm` shows the counters. On Render, set `ANTHROPIC_API_KEY` as a secret, then `LLM_ENABLED=true`.
 

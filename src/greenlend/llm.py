@@ -15,6 +15,14 @@ Fallback to the template when:
 
 Only the template paragraph is sent: no gender, no IDs, no raw profile.
 
+Pre-built rewrites (scripts/build_llm_cache.py): rewrites for the presets and top
+cohorts are generated once, read by a person, and committed to
+artifacts/llm/rewrites.json. The service loads them at startup (`load_prebuilt`),
+so those answers are instant, free and survive a restart. Only entries marked
+"reviewed": true are served, and each is re-checked by the guardrail. If the model
+is retrained and the template changes, its hash no longer matches and the live
+call is used instead.
+
 Config (environment variables):
     LLM_ENABLED   "true" / "1" to turn it on (default off)
     LLM_MODEL     default "claude-opus-5-5"
@@ -24,6 +32,8 @@ Config (environment variables):
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 import re
@@ -31,6 +41,7 @@ import threading
 from collections import Counter, OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from pathlib import Path
 from typing import Any
 
 log = logging.getLogger("greenlend.llm")
@@ -104,6 +115,8 @@ class _State:
         self.stats: Counter = Counter()
         self.lock = threading.Lock()
         self.pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="llm")
+        self.prebuilt: dict[str, str] = {}          # template sha256 -> reviewed rewrite
+        self.prebuilt_file: str | None = None
 
 
 _state = _State()
@@ -146,37 +159,54 @@ def _call(client, template: str) -> str | None:
     return "".join(b.text for b in response.content if getattr(b, "type", None) == "text").strip()
 
 
+def template_key(template: str) -> str:
+    """Stable key for a template paragraph (pre-built file and cache)."""
+    return hashlib.sha256(template.encode("utf-8")).hexdigest()
+
+
+def generate(template: str, product: str, client=None, timeout: float | None = None) -> tuple[str | None, str]:
+    """One live rewrite, no cache. Returns (text, "ok") or (None, reason)."""
+    client = client or _get_client()
+    if client is None:
+        return None, _state.client_error or "no_client"
+    limit = timeout_s() if timeout is None else timeout
+    _state.stats["calls"] += 1
+    future = _state.pool.submit(_call, client, template)
+    try:
+        text = future.result(timeout=limit)          # hard deadline, whatever the HTTP layer does
+    except FutureTimeout:
+        log.info("LLM rewrite timed out after %.1fs; using the template", limit)
+        return None, "timeout"
+    except Exception as exc:  # noqa: BLE001 - API, network or auth error → template
+        log.info("LLM rewrite failed (%s); using the template", type(exc).__name__)
+        return None, f"error:{type(exc).__name__}"
+    if text is None:
+        return None, "stopped"                       # refusal / cut-off, counted in _call
+    reason = check(template, text, product)
+    if reason:
+        log.info("LLM rewrite rejected (%s); using the template", reason)
+        return None, f"rejected:{reason}"
+    return text, "ok"
+
+
 def rewrite(template: str, product: str, client=None) -> str | None:
     """Rephrased text, or None → the caller keeps the template."""
     if not is_enabled():
         return None
+    key = template_key(template)
+    if key in _state.prebuilt:                       # reviewed, committed rewrite: no call
+        _state.stats["prebuilt_hit"] += 1
+        return _state.prebuilt[key]
     with _state.lock:
         if template in _state.cache:
             _state.stats["cache_hit"] += 1
             _state.cache.move_to_end(template)
             return _state.cache[template]
-    client = client or _get_client()
-    if client is None:
-        _state.stats[_state.client_error or "no_client"] += 1
-        return None
 
-    _state.stats["calls"] += 1
-    future = _state.pool.submit(_call, client, template)
-    try:
-        text = future.result(timeout=timeout_s())   # hard deadline, whatever the HTTP layer does
-    except FutureTimeout:
-        _state.stats["timeout"] += 1
-        log.info("LLM rewrite timed out after %.1fs; using the template", timeout_s())
-        return None
-    except Exception as exc:  # noqa: BLE001 - API, network or auth error → template
-        _state.stats[f"error:{type(exc).__name__}"] += 1
-        log.info("LLM rewrite failed (%s); using the template", type(exc).__name__)
-        return None
-
-    reason = check(template, text, product)
-    if reason:
-        _state.stats[f"rejected:{reason}"] += 1
-        log.info("LLM rewrite rejected (%s); using the template", reason)
+    text, reason = generate(template, product, client=client)
+    if text is None:
+        if reason != "stopped":
+            _state.stats[reason] += 1
         return None
     _state.stats["used"] += 1
     with _state.lock:
@@ -186,13 +216,45 @@ def rewrite(template: str, product: str, client=None) -> str | None:
     return text
 
 
+def load_prebuilt(path: str | Path) -> int:
+    """Load reviewed rewrites from scripts/build_llm_cache.py. Returns how many are served.
+
+    Skips entries that are not reviewed, whose hash doesn't match their template,
+    or that fail the guardrail (e.g. after a hand edit). A missing file is fine.
+    """
+    path = Path(path)
+    _state.prebuilt, _state.prebuilt_file = {}, None
+    if not path.exists():
+        return 0
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8")).get("entries", [])
+    except (OSError, ValueError, AttributeError) as exc:
+        log.warning("could not read %s (%s); no pre-built rewrites", path, exc)
+        return 0
+    skipped = Counter()
+    for e in entries:
+        template, text, product = e.get("template", ""), e.get("text", ""), e.get("suggested_product", "")
+        if not e.get("reviewed"):
+            skipped["not_reviewed"] += 1
+        elif e.get("template_sha256") != template_key(template):
+            skipped["hash_mismatch"] += 1
+        elif check(template, text, product):
+            skipped["guardrail"] += 1
+        else:
+            _state.prebuilt[template_key(template)] = text.strip()
+    _state.prebuilt_file = str(path)
+    if skipped:
+        log.info("pre-built rewrites: %d loaded, skipped %s", len(_state.prebuilt), dict(skipped))
+    return len(_state.prebuilt)
+
+
 def status() -> dict[str, Any]:
     """For /health: is the layer on, which model, and what happened so far."""
     return {"enabled": is_enabled(), "model": model_name(), "timeout_s": timeout_s(),
-            "stats": dict(_state.stats)}
+            "prebuilt": len(_state.prebuilt), "stats": dict(_state.stats)}
 
 
 def reset() -> None:
-    """Forget the client, cache and counters (tests, or after changing env vars)."""
+    """Forget the client, cache, pre-built rewrites and counters (tests, or after changing env vars)."""
     global _state
     _state = _State()

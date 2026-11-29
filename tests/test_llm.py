@@ -138,3 +138,99 @@ def test_service_keeps_the_template_when_the_llm_fails(svc):
 def test_health_reports_the_llm_layer(svc):
     h = svc.health()["llm"]
     assert h["enabled"] is True and h["model"] == "claude-opus-5-5" and h["timeout_s"] == 3.0
+
+
+# --- pre-built, reviewed rewrites (scripts/build_llm_cache.py) ------------------------------
+
+def _entry(template=TEMPLATE, text=GOOD, reviewed=True, sha=None):
+    return {"id": "preset:0", "label": "Wanjiru", "reviewed": reviewed, "suggested_product": PRODUCT,
+            "template_sha256": sha or llm.template_key(template), "template": template, "text": text}
+
+
+def _write(path, *entries):
+    import json
+    path.write_text(json.dumps({"entries": list(entries)}))
+    return path
+
+
+def test_prebuilt_is_served_without_a_call(tmp_path):
+    assert llm.load_prebuilt(_write(tmp_path / "r.json", _entry())) == 1
+    fake = FakeClient(text="should not be used")
+    assert llm.rewrite(TEMPLATE, PRODUCT, client=fake) == GOOD
+    assert fake.requests == [] and llm.status()["stats"]["prebuilt_hit"] == 1
+    assert llm.status()["prebuilt"] == 1
+
+
+def test_prebuilt_respects_llm_enabled(tmp_path, monkeypatch):
+    llm.load_prebuilt(_write(tmp_path / "r.json", _entry()))
+    monkeypatch.setenv("LLM_ENABLED", "false")
+    assert llm.rewrite(TEMPLATE, PRODUCT) is None
+
+
+@pytest.mark.parametrize("entry", [
+    _entry(reviewed=False),                                        # nobody read it yet
+    _entry(sha="0" * 64),                                          # template changed since
+    _entry(text=GOOD.replace("89/100", "90/100")),                 # hand edit broke the guardrail
+])
+def test_prebuilt_skips_unsafe_entries(tmp_path, entry):
+    assert llm.load_prebuilt(_write(tmp_path / "r.json", entry)) == 0
+
+
+def test_prebuilt_missing_or_broken_file_is_fine(tmp_path):
+    assert llm.load_prebuilt(tmp_path / "nope.json") == 0
+    (tmp_path / "bad.json").write_text("{not json")
+    assert llm.load_prebuilt(tmp_path / "bad.json") == 0
+
+
+@pytest.fixture
+def builder():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "scripts" / "build_llm_cache.py"
+    spec = importlib.util.spec_from_file_location("build_llm_cache", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class EchoClient(FakeClient):
+    """Returns a guardrail-safe rewrite of whatever template it gets."""
+
+    def _create(self, **kwargs):
+        self.requests.append(kwargs)
+        draft = kwargs["messages"][0]["content"].removeprefix("Draft:\n")
+        text = draft.replace("Signals that raise the score", "What lifts the score")
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=text)])
+
+
+def test_build_writes_unreviewed_entries_then_reuses_them(svc, builder, tmp_path):
+    out, fake = tmp_path / "llm" / "rewrites.json", EchoClient()
+    counts = builder.build(svc, out, n_cohorts=2, client=fake, log=lambda *_: None)
+    assert counts == {"kept": 0, "new": 7, "failed": 0} and len(fake.requests) == 7
+    import json
+    entries = json.loads(out.read_text())["entries"]
+    assert [e["id"] for e in entries][:5] == [f"preset:{i}" for i in range(5)]
+    assert not any(e["reviewed"] for e in entries)
+    assert llm.load_prebuilt(out) == 0                              # unreviewed: not served
+
+    again = builder.build(svc, out, n_cohorts=2, client=fake, log=lambda *_: None)
+    assert again["kept"] == 7 and len(fake.requests) == 7            # no new calls
+    assert builder.build(svc, out, n_cohorts=2, client=fake, force=True, log=lambda *_: None)["new"] == 7
+
+
+def test_build_skips_failures_and_dry_run_calls_nothing(svc, builder, tmp_path):
+    out = tmp_path / "rewrites.json"
+    counts = builder.build(svc, out, n_cohorts=0, client=FakeClient(text="off-script"), log=lambda *_: None)
+    assert counts == {"kept": 0, "new": 0, "failed": 5}
+    fake = EchoClient()
+    builder.build(svc, tmp_path / "dry.json", n_cohorts=0, dry_run=True, client=fake, log=lambda *_: None)
+    assert fake.requests == [] and not (tmp_path / "dry.json").exists()
+
+
+def test_approved_prebuilt_reaches_the_service(svc, builder, tmp_path):
+    out = tmp_path / "rewrites.json"
+    builder.build(svc, out, n_cohorts=0, client=EchoClient(), log=lambda *_: None)
+    assert builder.approve(out) == 5 and llm.load_prebuilt(out) == 5
+    llm._state.client = FakeClient(error=RuntimeError("must not be called"))
+    r = svc.explain(PRESETS[0]["profile"])
+    assert r["source"] == "llm" and "What lifts the score" in r["text"]
