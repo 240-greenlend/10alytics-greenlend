@@ -428,15 +428,15 @@ services:
 > **Code ready (2026-11-29), switched to B-1 (firm microdata):** `src/greenlend/green.py`, `src/greenlend/etl_es.py`, `tests/test_green.py`, `tests/test_etl_es.py`, `make green`. Needs `dataset/es-<Country>-<year>-full-data.dta` (Kenya 2025, Uganda 2025, Tanzania 2023, Rwanda 2023, Ghana 2023; `--all` adds non-African rounds). Writes `artifacts/green_matrix_country.parquet` + `artifacts/green_checks.json` and adds both to `manifest.json → artifacts`. The firm-level table goes to `data/processed/es_firms.parquet` (local only).
 >
 > **What changed vs the plan:**
-> - **Reduced Green Score:** only `ge7` (monitors CO2) and `ge8d` (energy-management measures) exist in every round, 0.5 each. `ge8b` / `ge7b` aren't in these rounds, and `n2b` (electricity cost) is missing in the 2025 rounds, so it would score countries on different items.
-> - **Strictly above the median counts as high.** The green median is 0, so "high green" = at least one green practice.
+> - **Reduced Green Score:** `ge7` (monitors CO2) 0.35, `ge8d` (energy-management measures) 0.35, and **electricity intensity** 0.30 (annual cost ÷ sales; `n2b` in 2023, `c32b` × 12 in 2025, percentile within country × sector, inverted). `ge8b` / `ge7b` aren't in these rounds. Minimum 2 of 3 green items.
+> - **Strictly above the median counts as high.** (Before electricity intensity was added, the green median was 0.)
 > - **Each country counts equally:** `wstrict` is rescaled per country (raw weights put ~80% on Tanzania + Uganda).
 > - Credit and application codes differ by round (2023 `k82` / `k162`; 2025 `k82a`+`k82b` / `k162a`+`k162b`); mapped per file.
 >
-> **Results (first run, 5 African countries, 3,300 firms, 65 dropped):**
-> - **Y% = 17.3%** of firms are "Priority for green lending" (15.9% with equal weights).
-> - ±20% weight sensitivity: max 1.9% of firms switch quadrant (target < 10%).
-> - By country (share of firms in Priority): Tanzania 39.9% · Uganda 21.8% · Kenya 11.2% · Rwanda 7.7% · Ghana 6.7%.
+> **Results (with electricity intensity, 5 African countries, 3,300 firms, 47 dropped):**
+> - **Y% = 23.2%** of firms are "Priority for green lending" (21.3% with equal weights). The first run, with 2 green items, gave 17.3%.
+> - ±20% weight sensitivity: max 1.9% of firms switch quadrant (target < 10%). PC1 agrees with the weights (loadings 0.70 / 0.70 / 0.15).
+> - By country (share of firms in Priority): Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%.
 
 0. **Get the data:** the six `dataset/es-<Country>-<year>-full-data.dta` files (not in git). `make check-data` must say `OK` for all of them; their hashes are already in `manifest.json`.
 1. **`etl_es.py`** reads each `.dta` with `pd.read_stata(..., convert_categoricals=False)` and keeps the raw codes.
@@ -450,8 +450,8 @@ services:
    - Validate with Pandera, then write `data/processed/es_firms.parquet` (**local only**: it is under `data/processed/`).
    - Add a `make etl-es` target and `tests/test_etl_es.py`. The tests check that both layouts give the same columns and that row counts match the codebook (KEN 1,024 · UGA 605 · RWA 358 · TZA 600 · GHA 713 · PHL 1,002).
 2. **`green.py`:** implement PLAN.md §2.5 **once**.
-   - Finance Gap from 4 items; Green Score from 2 items (`ge7`, `ge8d`, 0.5 each). `ge7b` / `ge8b` don't exist in these rounds. Electricity intensity is an open question (TASKS).
-   - Rescale weights when items are missing; minimum 3/4 finance items and 2/2 green items.
+   - Finance Gap from 4 items; Green Score from 3 items (`ge7` 0.35, `ge8d` 0.35, electricity intensity 0.30). `ge7b` / `ge8b` don't exist in these rounds.
+   - Rescale weights when items are missing; minimum 3/4 finance items and 2/3 green items.
    - Weights: `wstrict` rescaled so each country sums to 1. Quadrant: **pooled** weighted median; strictly above counts as high.
    - `ge3` is not used.
 3. **Checks** → `artifacts/green_checks.json`:

@@ -124,6 +124,7 @@ def test_es_reduced_green_config():
     df = _firms()
     cfg = {"gs_weights": green.ES_GS_WEIGHTS, "gs_min_items": green.ES_GS_MIN_ITEMS}
     checks = green.run_checks(df, "firm", weight_col="wt", **cfg)
-    assert set(checks["weights"]["green_score"]) == {"gs_monitor", "gs_energy"}
+    assert set(checks["weights"]["green_score"]) == {"gs_monitor", "gs_energy", "gs_elec"}
+    assert sum(green.ES_GS_WEIGHTS.values()) == pytest.approx(1.0)
     green_runs = [r for r in checks["sensitivity"]["runs"] if r["axis"] == "green_score"]
-    assert len(green_runs) == 4
+    assert len(green_runs) == 6

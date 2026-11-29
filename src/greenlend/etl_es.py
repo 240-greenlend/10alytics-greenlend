@@ -14,7 +14,8 @@ Variable codes were checked in the 2023 (Ghana, Rwanda, Tanzania, Philippines)
 and 2025 (Kenya, Uganda) files. The rounds differ:
 - credit:    2023 `k82` (1 loan, 2 line, 3 both, 4 no)   | 2025 `k82a` loan + `k82b` line (1 yes, 2 no)
 - applied:   2023 `k162` (1-3 yes, 4 no)                 | 2025 `k162a` + `k162b` (1 yes, 2 no)
-- same in both: `k30` obstacle 0-4, `k17` reason for not applying (1 = no need),
+- electricity: 2023 `n2b` annual cost                   | 2025 `c32b` monthly cost (x 12)
+- same in both: `d2` annual sales, `k30` obstacle 0-4, `k17` reason for not applying (1 = no need),
   `k20a1` outcome (1/2 approved, 3 rejected, 4 withdrawn, -6 in process),
   `k3a` % working capital internal, `ge7` monitors CO2, `ge8d` energy measures (1 yes, 2 no),
   `wstrict` weight, `a4a` sector, `a6a` size.
@@ -47,7 +48,7 @@ AFRICA = {"Kenya", "Uganda", "Tanzania", "Rwanda", "Ghana", "Nigeria", "South Af
 FILE_RE = re.compile(r"es-(?P<country>.+)-(?P<year>\d{4})-full-data\.dta$")
 
 KEEP_RAW = ["idstd", "wstrict", "a4a", "a6a", "k30", "k82", "k82a", "k82b", "k162", "k162a", "k162b",
-            "k17", "k20a1", "k3a", "ge7", "ge8d"]
+            "k17", "k20a1", "k3a", "ge7", "ge8d", "n2b", "c32b", "d2"]
 
 
 def _clean(s: pd.Series) -> pd.Series:
@@ -116,6 +117,18 @@ def to_components(df: pd.DataFrame) -> pd.DataFrame:
     # Green (reduced, see green.ES_GS_WEIGHTS)
     out["gs_monitor"] = _yes(out["ge7"])
     out["gs_energy"] = _yes(out["ge8d"])
+
+    # Electricity intensity: annual cost / annual sales, in local currency (the ratio
+    # cancels it). 2023 rounds ask the annual cost (n2b); 2025 rounds ask the monthly
+    # cost (c32b), so x 12. Percentile within country x sector, inverted (green.elec_component).
+    if "n2b" in out:
+        out["elec_cost_annual"] = _clean(out["n2b"])
+    elif "c32b" in out:
+        out["elec_cost_annual"] = _clean(out["c32b"]) * 12
+    else:
+        out["elec_cost_annual"] = np.nan
+    out["sales_annual"] = _clean(out["d2"]) if "d2" in out else np.nan
+    out["gs_elec"] = green.elec_component(out, "elec_cost_annual", "sales_annual")
 
     out["wstrict"] = pd.to_numeric(out["wstrict"], errors="coerce")
     out["data_source"] = DATA_SOURCE
@@ -188,9 +201,12 @@ def run(dataset_dir: Path = DATASET, out_dir: Path = ARTIFACTS, processed: Path 
         "weighting": "wstrict rescaled so each country's firms sum to 1 (every country counts equally)",
         "y_share_by_size": {k: round(green.y_share(g, WEIGHT), 4)
                             for k, g in scored.groupby("size_class")},
-        "green_items_used": ["ge7 monitors CO2 emissions", "ge8d adopted energy-management measures"],
-        "green_items_not_available": ["ge8b climate measures", "ge7b CO2 target",
-                                      "n2b electricity cost (missing in 2025 rounds)"],
+        "green_items_used": ["ge7 monitors CO2 emissions", "ge8d adopted energy-management measures",
+                             "electricity cost / sales (n2b in 2023, c32b x 12 in 2025; d2 sales), "
+                             "percentile within country x sector, inverted"],
+        "green_items_not_available": ["ge8b climate measures", "ge7b CO2 target"],
+        "gs_elec_coverage": {c: round(float(g["gs_elec"].notna().mean()), 4)
+                             for c, g in firms.groupby("country")},
         "y_definition": ("survey-weighted share of firms with finance_gap above the pooled median "
                          f"({res.fg_median:.3f}) and green_score above the pooled median ({res.gs_median:.2f})"
                          + (", i.e. at least one green practice" if res.gs_median == 0 else "")),

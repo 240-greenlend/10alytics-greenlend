@@ -120,24 +120,24 @@ Negative codes (−5 … −9) are NA, never values.
 
 | Component | Rule | Weight |
 |---|---|---|
-| `gs_monitor` | `ge7` = 1 (monitors CO2 emissions) → 1 | 0.5 |
-| `gs_energy` | `ge8d` = 1 (adopted energy-management measures) → 1 | 0.5 |
-| `gs_elec` (**open, see TASKS**) | Annual electricity cost ÷ sales (`n2b` in 2023, `c32b` × 12 in 2025), percentile within country × sector, inverted. Not in the current code; Refilwe to confirm | — |
+| `gs_monitor` | `ge7` = 1 (monitors CO2 emissions) → 1 | 0.35 |
+| `gs_energy` | `ge8d` = 1 (adopted energy-management measures) → 1 | 0.35 |
+| `gs_elec` | Annual electricity cost ÷ annual sales (`n2b` in 2023, `c32b` × 12 in 2025; `d2` sales), percentile within country × sector, inverted. Available for 85–99% of firms per country | 0.30 |
 | ~~`gs_climate`~~, ~~`gs_target`~~ | `ge8b` / `ge7b` are not in these rounds | — |
 | `gs_solar` (sensitivity only) | `c43` = 1. Kenya and Uganda only, so it is **not** in the main score (it would break comparability). Report it as an extra check. | — |
 
 `ge3` (extreme-weather damage) measures **climate risk**, not green practice. It is **not used** (no `climate_risk` flag in the current version) and never part of the Green Score.
 
 #### Rules
-- **Missing items:** rescale weights over the components a firm has. The minimum is **3 of 4** finance items and **2 of 2** green items; below that the score is NA. Report how many firms were dropped (65 of 3,300 in the first run).
+- **Missing items:** rescale weights over the components a firm has. The minimum is **3 of 4** finance items and **2 of 3** green items; below that the score is NA. Report how many firms were dropped (47 of 3,300).
 - **Weights:** `wstrict` is rescaled so **each country's firms sum to 1**. Raw weights put about 80% of the pooled weight on Tanzania and Uganda; after rescaling every country counts equally, and within-country shares don't change.
-- **Quadrant:** split each axis at the **pooled weighted median** (all countries together, rescaled weights). This keeps countries comparable (Tanzania 40% vs Ghana 7% in Priority). Use the brief's labels: *Priority for green lending* (high gap, high green), *Support with conditions*, *Sustainable partners*, *Monitor environmental risk*.
-- **Ties:** **strictly above** the median counts as high. The green median is 0, so "high green" means "adopted at least one green practice".
+- **Quadrant:** split each axis at the **pooled weighted median** (all countries together, rescaled weights). This keeps countries comparable (Tanzania 45% vs Rwanda 14% in Priority). Use the brief's labels: *Priority for green lending* (high gap, high green), *Support with conditions*, *Sustainable partners*, *Monitor environmental risk*.
+- **Ties:** **strictly above** the median counts as high. With electricity intensity added the green score is continuous (median 0.21), so ties are rare.
 - **Checks (shown in the model card):**
   1. PC1 of the green components loads in the same direction as the weights.
   2. Change each weight by ±20%; the share of firms that switch quadrant should be under 10%.
   3. Also report Y% with equal weights.
-- **Y%** = weighted share of firms in *Priority for green lending*: **17.3%** pooled over the 5 African countries (15.9% with equal weights). Per country: Tanzania 39.9% · Uganda 21.8% · Kenya 11.2% · Rwanda 7.7% · Ghana 6.7%.
+- **Y%** = weighted share of firms in *Priority for green lending*: **23.2%** pooled over the 5 African countries (21.3% with equal weights). Per country: Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%. PC1 loads positively on all three green items (`gs_elec` weakly, 0.15); ±20% weights move at most 1.9% of firms.
 - **Scope:** Africa only by default (Kenya, Uganda, Tanzania, Rwanda, Ghana). `--all` adds Philippines.
 - **Country level (deployed):** one row per country (n ≥ 20 firms) with weighted means of `finance_gap` and `green_score`, a country quadrant (country means split at their median across countries) and the share of firms in each quadrant.
 
@@ -399,7 +399,7 @@ Assumes the deadline is 10:59 PM 30 Nov UTC+0. If it's later, keep the order and
 2. Does the official case study provide its own data?
 3. Owners for workstreams 1–10, and who presents.
 4. Findex codebook: phone-ownership variable in `con*`, and missing-value codes.
-5. ~~Enterprise Surveys: microdata status and exact codes.~~ **Answered 2026-11-29:** microdata for 6 countries; codes in [docs/es_codebook.md](docs/es_codebook.md). Decided: country table only (no cohort table). Still open: add electricity intensity to the Green Score (TASKS, #TODO Refilwe).
+5. ~~Enterprise Surveys: microdata status and exact codes.~~ **Answered 2026-11-29:** microdata for 6 countries; codes in [docs/es_codebook.md](docs/es_codebook.md). Decided: country table only (no cohort table); electricity intensity added to the Green Score (0.35 / 0.35 / 0.30).
 6. ✅ **Decided (2026-11-28): option (a), with a cohort view instead of a per-person list.**
    - No per-person priority list is deployed. The full list stays local-only and appears in the demo video.
    - `artifacts/priority_cohorts.parquet` (committed) groups the unbanked by `country × location_type × cellphone_access × job_type` (alternative: `education_level` instead of `job_type`). Columns: `n_unbanked`, `share_look_bankable` (X% as a 0–1 share), `avg_score`, `suggested_product`, `representative_profile` (mode of each categorical feature, rounded median of numeric ones), `data_source`. Cohorts with fewer than 20 people are suppressed.

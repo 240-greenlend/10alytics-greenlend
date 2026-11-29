@@ -42,13 +42,13 @@ GS_WEIGHTS: dict[str, float] = {
 FG_MIN_ITEMS = 3  # of 4
 GS_MIN_ITEMS = 3  # of 5
 
-# What the Enterprise Surveys rounds we have (2023 and 2025) actually ask in every
-# country: ge7 (monitors CO2) and ge8d (adopted energy-management measures).
-# ge8b / ge7b (climate measures, CO2 targets) are not in these rounds, and the
-# electricity-cost item (n2b) is missing in the 2025 rounds (Kenya, Uganda), so
-# using it would score countries on different items. Reduced score, stated openly.
-ES_GS_WEIGHTS: dict[str, float] = {"gs_monitor": 0.5, "gs_energy": 0.5}
-ES_GS_MIN_ITEMS = 2
+# What the Enterprise Surveys rounds we have (2023 and 2025) ask in every country:
+# ge7 (monitors CO2), ge8d (adopted energy-management measures) and electricity
+# intensity (annual cost / sales: n2b in 2023, c32b x 12 in 2025, d2 sales).
+# ge8b / ge7b (climate measures, CO2 targets) are not in these rounds. Reduced
+# score, stated openly. Weights as PLAN.md section 2.5 (0.35 / 0.35 / 0.30).
+ES_GS_WEIGHTS: dict[str, float] = {"gs_monitor": 0.35, "gs_energy": 0.35, "gs_elec": 0.30}
+ES_GS_MIN_ITEMS = 2  # of 3
 
 PRIORITY = "Priority for green lending"        # high gap, high green
 CONDITIONS = "Support with conditions"         # high gap, low green
@@ -320,6 +320,8 @@ def elec_component(df: pd.DataFrame, cost_col: str, sales_col: str,
 
     Lower intensity than peers -> closer to 1. NaN when cost or sales is missing or sales <= 0.
     """
+    if cost_col not in df or sales_col not in df:
+        return pd.Series(np.nan, index=df.index)
     cost = df[cost_col].astype(float)
     sales = df[sales_col].astype(float)
     ratio = (cost / sales).where((sales > 0) & cost.notna() & (cost >= 0))
