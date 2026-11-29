@@ -126,18 +126,26 @@ def footer() -> None:
     st.container(key="page_end")  # room under the content for the phone bar
 
 
+def score_and_bar(score: float, bar: float) -> tuple[str, str]:
+    """Both on the 0-100 scale. One decimal only when they would round to the same
+    number, so "68 / 100" never sits next to "Bar: 68 / 100" and "Lower priority".
+    Same rule as the template text (greenlend.explain.build_text)."""
+    fmt = ".1f" if round(score * 100) == round(bar * 100) else ".0f"
+    return f"{score * 100:{fmt}}", f"{bar * 100:{fmt}}"
+
+
 def score_card(result: dict[str, Any], country: str) -> None:
     """Score out of 100 (never %), segment, product, reasons and summary text."""
     label, icon, color = SEGMENTS.get(result["segment"], SEGMENTS["low"])
+    score, bar = score_and_bar(result["inclusion_score"], result["bankable_bar"])
     with st.container(border=True):
         left, right = st.columns([1, 2], gap="large")
         with left:
-            st.metric("Inclusion score", f"{round(result['inclusion_score'] * 100)} / 100",
-                      help=SCORE_HELP)
+            st.metric("Inclusion score", f"{score} / 100", help=SCORE_HELP)
             st.caption("Ranking score: higher = more like current account holders. "
                        "Not a probability.")
             st.badge(label, icon=icon, color=color)
-            st.caption(f"Bar for {country}: {round(result['bankable_bar'] * 100)} / 100")
+            st.caption(f"Bar for {country}: {bar} / 100")
         with right:
             st.markdown("**Suggested product**")
             st.markdown(f":material/redeem: {result.get('suggested_product', 'n/a')}")

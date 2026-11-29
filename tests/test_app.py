@@ -142,6 +142,28 @@ def test_edit_saves_the_edited_text():
     assert saved["decision"] == "edit" and saved["edited_text"] == "Call on Monday."
 
 
+@pytest.mark.parametrize("score,bar,expected", [
+    (0.6761, 0.6809, ("67.6", "68.1")),  # UG-Urban-Yes-Formally_employed_Private
+    (0.8912, 0.8237, ("89", "82")),
+    (0.4049, 0.6035, ("40", "60")),
+])
+def test_score_and_bar_use_a_decimal_only_when_they_round_equal(score, bar, expected):
+    import ui
+    assert ui.score_and_bar(score, bar) == expected
+
+
+def test_score_card_matches_the_template_text():
+    from greenlend.service import get_service
+
+    import ui
+    svc = get_service()
+    for c in svc.cohorts(limit=500):
+        r = svc.explain(c["representative_profile"])
+        score, bar = ui.score_and_bar(r["inclusion_score"], r["bankable_bar"])
+        assert f"Inclusion score {score}/100" in r["text"]
+        assert f"({bar})" in r["text"]
+
+
 # --- portfolio page ---------------------------------------------------------------
 
 def test_portfolio_renders_headline_and_cohorts():
@@ -149,6 +171,22 @@ def test_portfolio_renders_headline_and_cohorts():
     assert any("of the unbanked in this sample look bankable" in s.value for s in at.subheader)
     assert any("fewer than 20 people" in c.value for c in at.caption)
     assert at.dataframe
+
+
+def test_shared_fairness_table_renders_with_the_gap_warning():
+    def script():
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path.cwd() / "app"))
+        from components.green_matrix import render_fairness_table
+
+        render_fairness_table()
+
+    at = AppTest.from_function(script, default_timeout=TIMEOUT).run()
+    assert not at.exception, at.exception
+    assert at.dataframe
+    assert any("Recall gap above 10 points" in w.value for w in at.warning)
 
 
 def test_portfolio_filters_run_without_errors():

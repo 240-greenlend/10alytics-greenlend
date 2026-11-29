@@ -5,6 +5,7 @@ import streamlit as st
 
 import api_client
 import ui
+from components.green_matrix import render_fairness_table
 from greenlend import schemas
 
 st.caption("Groups of unbanked people who look ready for a first product. "
@@ -82,25 +83,9 @@ if selected:
 fair = st.expander("Fairness check", icon=":material/balance:", on_change="rerun", key="fair")
 if fair.open:
     with fair:
-        fairness = api_client.load_metrics().get("fairness_at_bankable_bar", {})
-        records = [
-            {"Split by": dim, "Group": group, "People": g["n"], "Flagged": g["flag_rate"],
-             "Recall": g["recall"], "Precision": g["precision"],
-             "Unbanked who look bankable": g["x_pct_unbanked_look_bankable"]}
-            for dim, block in fairness.items() if isinstance(block, dict) and "groups" in block
-            for group, g in block["groups"].items()
-        ]
-        if records:
-            pct = st.column_config.NumberColumn(format="percent")
-            st.dataframe(pd.DataFrame(records), hide_index=True, alt="Fairness by group",
-                         column_config={c: pct for c in ["Flagged", "Recall", "Precision",
-                                                         "Unbanked who look bankable"]})
-            st.caption("Computed at the bankable bar. Gender is audited here, never used to score.")
-            flagged = [d for d, b in fairness.items() if isinstance(b, dict) and b.get("flagged")]
-            if flagged:
-                st.caption(f":orange[Gaps flagged for review: {', '.join(flagged)}]")
-        else:
-            st.caption("No fairness table found in metrics.json.")
+        # One fairness table for the whole app (Refilwe's, Step 14), so the UI and
+        # the slides always show the same numbers and labels.
+        render_fairness_table(api_client.artifact_dir())
 
 # Per-person list: only on a laptop that ran `make train`. The file is gitignored and
 # never deployed (PLAN §3.3), so the public app shows groups only.
