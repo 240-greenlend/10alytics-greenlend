@@ -18,6 +18,8 @@ PAGES = [
      "Score one person, read why, then accept, edit or reject the suggestion."),
     ("app_pages/portfolio.py", "Priority portfolio", "Portfolio", ":material/groups:",
      "Groups of unbanked people worth an outreach campaign. Click a group to see why."),
+    ("app_pages/country_lens.py", "Country lens", "Countries", ":material/public:",
+     "Which markets look ready for green lending, and how people there reach finance."),
 ]
 
 # Streamlit's own menu is hidden: ui.header is the only navigation (top on wide
