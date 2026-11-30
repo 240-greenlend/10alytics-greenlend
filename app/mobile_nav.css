@@ -1,12 +1,41 @@
 /* One navigation for every screen size. Targets only our keyed containers
    (.st-key-app_header, .st-key-app_nav, .st-key-page_end), never private
-   Streamlit class names. Colors come from ui.app_nav(), which reads the theme.
+   Streamlit class names. Colors follow the live theme with no rerun: every
+   ancestor of the header inherits the app background, and borders mix the
+   text color. So switching light/dark updates the bars at once.
 
-   Wide screens: brand on the left, page links on the right, in the page flow.
-   Phones: the links leave the header and become a fixed bottom bar. */
+   Header: brand + account stay locked at the top (sticky) on every screen size.
+   Wide screens: page links sit in that header. Phones: they become a fixed bottom bar. */
+
+/* Solid bars: every box from the app down to the bars inherits the app
+   background, including the wrappers between the header and the nav. */
+[data-testid="stApp"] :has(.st-key-app_header),
+.st-key-app_header :has(.st-key-app_nav) {
+  background-color: inherit;
+}
+
+/* Active page: green that follows the theme (mixed with the text color,
+   so dark green on light, light green on dark). */
+.st-key-nav_active a {
+  color: color-mix(in srgb, currentColor 35%, #16A34A) !important;
+  background-color: color-mix(in srgb, #16A34A 14%, transparent) !important;
+  font-weight: 600;
+}
+
+.st-key-nav_active a * {
+  color: inherit !important;
+}
 
 .st-key-app_header {
+  --gl-line: color-mix(in srgb, currentColor 14%, transparent);
+  position: sticky;
+  top: 0;
+  z-index: 999980;
   justify-content: space-between;
+  background-color: inherit;
+  border-bottom: 1px solid var(--gl-line);
+  padding: 0.35rem 0;
+  margin-bottom: 0.25rem;
 }
 
 @media (max-width: 640px) {
@@ -18,21 +47,36 @@
     z-index: 999990;
     width: 100% !important;
     justify-content: space-around;
-    gap: 0;
-    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom));
-    background: var(--gl-nav-bg);
-    border-top: 1px solid var(--gl-nav-border);
+    gap: 0.25rem;
+    padding: 0.4rem 0.75rem calc(0.4rem + env(safe-area-inset-bottom));
+    background-color: inherit;
+    border-top: 1px solid var(--gl-line);
+    box-shadow: 0 -4px 16px color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  .st-key-app_nav > * {
+    flex: 1 1 0;
   }
 
   .st-key-app_nav a {
     flex-direction: column;
-    gap: 0.1rem;
-    font-size: 0.75rem;
-    padding: 0.25rem 0.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 0.4rem 0.25rem;
+    border-radius: 12px;
+    min-height: 3rem;
+    width: 100%;
+  }
+
+  .st-key-app_nav a span[data-testid="stIconMaterial"] {
+    font-size: 1.5rem;
   }
 
   /* Keep the footer above the fixed bar. */
   .st-key-page_end {
-    height: 4.5rem;
+    height: 5rem;
   }
 }

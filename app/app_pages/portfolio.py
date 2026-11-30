@@ -38,7 +38,7 @@ people = int(df["n_unbanked"].sum())
 reachable = float((df["share_look_bankable"] * df["n_unbanked"]).sum())
 st.subheader(f"{reachable / people:.0%} of the unbanked in this sample look bankable")
 with st.container(horizontal=True):
-    st.metric("People who look ready", f"{reachable:,.0f}", border=True,
+    st.metric("People who meet the bar", f"{reachable:,.0f}", border=True,
               help="Unbanked people whose score clears their country's bar.")
     st.metric("Unbanked people covered", f"{people:,}", border=True)
     st.metric("Groups", f"{len(df)}", border=True)
