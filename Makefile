@@ -13,11 +13,22 @@ etl: check-data
 train:
 	python -m greenlend.train_a --model africa
 
+etl-findex: check-data
+	python -m greenlend.etl_findex
+
+train-global:
+	python -m greenlend.train_a --model global
+
+global: etl-findex train-global
+
 priority:
 	python -m greenlend.priority
 
 green:
 	python -m greenlend.etl_es
+
+countries: green
+	python -m greenlend.countries
 
 train-quick:
 	python -m greenlend.train_a --model africa --quick --out-dir /tmp/greenlend-quick
@@ -42,4 +53,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: llm-cache check-data etl train priority green train-quick inspect pipeline verify api ui test
+.PHONY: check-data etl etl-findex train-global global train priority green countries train-quick inspect pipeline verify api ui test llm-cache

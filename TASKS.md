@@ -3,43 +3,47 @@
 Team: **Hà** (model and service), **Ramsey** (API, UI, deploy, slides, video), **Refilwe** (green matrix, Country Lens, docs).
 Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time (Hà, UTC+9) alongside. Rows are in deadline order.
 
-**Status as of 29/11 04:00 UTC:** ✅ done · 🟡 in progress · ☐ not started · ❌ cancelled.
-- **Live API:** https://greenlend-api.onrender.com/health returns `ok`, `stubs: []`, model `africa-2026-11-29-9339330` (Steps 5–8 from `main`).
-- **On `main`:** Steps 5–9 and 11a (PRs #1, #3, #4, #5).
+**Deadline moved: submission is due 30/11 23:00 UTC+1 = 22:00 UTC (01/12 07:00 Japan time).** The old 10:59 UTC deadline and 04:00 UTC code freeze no longer apply; the new plan is below.
+
+**Status as of 30/11 09:40 UTC:** ✅ done · 🟡 in progress · ☐ not started · ❌ cancelled.
+- **On `main`:** Steps 5–10, 11a, 12, 13 (all 5 items), 14, 15 (PRs #1, #3–#7, #9–#16). 268 tests pass, `make verify` OK.
+- **Live API:** https://greenlend-api.onrender.com/health is `ok`, but it **still runs the old build**: `model_versions` has `africa` only and `/economies` is 404. It needs a redeploy from `main`.
+- **Live UI:** https://10alytics-greenlend-1.streamlit.app is **public** (checked 30/11: it loads without a Streamlit account).
+- **Not on `main` yet:**
+  - Step 17 (`step17/llm-layer`, no PR);
+  - `docs/SUBMISSION.md` and the review fixes (commit `24eb6f9` on `docs/readme`; PR #12 was merged before it arrived).
 
 | ✓ | Step | Task | Owner | Due (UTC) | Japan time (Hà) | Notes |
 |---|---|---|---|---|---|---|
 | ✅ | 6 | OOF scores, `bankable_bar`, X%, cohort table | Hà | 28/11 11:00 | 28/11 20:00 | Merged. X% = 7.0% (per-country bar), 81 cohorts |
-| ✅ | 7 | SHAP + explanation templates + `docs/api_contract.md` | Hà | 28/11 14:00 | 28/11 23:00 | Merged (PR #5). `explain()` is real (`source: "template"`) |
+| ✅ | 7 | SHAP + explanation templates + `docs/api_contract.md` | Hà | 28/11 14:00 | 28/11 23:00 | Merged (PR #5) |
 | ✅ | 8 | Artifacts, manifest, pinned versions, data-policy test | Hà | 28/11 15:00 | 29/11 00:00 | Merged (PR #5) |
-| ✅ | — | ES microdata check: codebook, PLAN/BUILD_STEPS update, TODOs | Hà | 29/11 04:00 | 29/11 13:00 | Branch `data/enterprise-surveys`: **open a PR and merge it** so Refilwe starts from `main` |
-| ✅ | 9 | FastAPI + tests | Ramsey | 29/11 03:00 | 29/11 12:00 | Merged (PR #3, 28/11). `api.py` + `tests/test_api.py`; gender blocked with `extra="forbid"` |
-| ✅ | 11a | Deploy the API to Render; set up a ping to keep it awake | Ramsey | 29/11 06:00 | 29/11 15:00 | Merged (PR #4). Live at `greenlend-api.onrender.com`. `keep-awake.yml` pings `/health` every 10 min (last runs green). `LLM_ENABLED` and the API key are still to set (Step 17) |
-| ✅ | 12 | **B from ES microdata**: `etl_es.py`, `green.py`, Y%, sensitivity checks | Refilwe | 29/11 10:00 | 29/11 19:00 | Branch `step12/green-matrix`, PR #7. Green Score includes electricity intensity. **Y% 23.2%**, 5 African countries, 3,300 firms, max 1.9% switch under ±20% |
-| 🟡 | 10 | Streamlit: Home, Score a Profile, Priority Portfolio (build from the contract / local mode first) | Ramsey | 29/11 12:00 | 29/11 21:00 | Branch `step10/streamlit-integrations`, no PR yet: Score + Portfolio pages, `api_client.py` (API first, local fallback), phone bottom nav, `tests/test_app.py` |
-| ☐ | 11b | Deploy the UI to Streamlit Cloud; test on a phone | Ramsey | 29/11 14:00 | 29/11 23:00 | ⛳ Must-have milestone. Set `LLM_ENABLED` and the API key on Render |
-| ⛳ | — | **Must-have milestone** (latest cut-rule point: 29/11 17:00 UTC) | Everyone | 29/11 14:00 | 29/11 23:00 | On track: API live; UI (10, 11b) left |
-| ☐ | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | |
-| ☐ | — | Backup demo video recorded on the deployed app | Ramsey | 29/11 16:00 | 30/11 01:00 | |
-| ☐ | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | ES quadrant tab uses `green_matrix_country.parquet` (6 ES countries) |
-| ☐ | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Write it as the component `app/components/green_matrix.py`; Ramsey only calls it from page 2 |
-| ✅ | 17 | LLM layer: 3 s timeout, fall back to the template, label "AI-written" | Hà | 29/11 20:00 | 30/11 05:00 | Branch `step17/llm-layer`: `llm.py` (Claude `claude-opus-5-5`, effort low), called from `service.explain()`; guardrail + cache; off by default. **Ramsey:** show an "AI-written" tag when `source == "llm"` |
-| ☐ | 18 | README + MODEL_CARD (draft) | Refilwe | 29/11 22:00 | 30/11 07:00 | |
-| ☐ | 19 | Slides (draft) + call-to-vote pitch | Ramsey | 29/11 22:00 | 30/11 07:00 | |
-| ☐ | 17 | Hà merges the LLM layer and sets the API key on Render | Hà | 30/11 01:00 | 30/11 10:00 | Set the `ANTHROPIC_API_KEY` secret, then `LLM_ENABLED=true`. Check `/health → llm.stats.used` grows, and that `source: "llm"` appears |
-| ❄️ | — | **Code freeze**: bug fixes only after this point | Everyone | 30/11 04:00 | 30/11 13:00 | |
-| ☐ | 18 | README + MODEL_CARD final (Hà re-checks the numbers) | Refilwe + Hà | 30/11 05:00 | 30/11 14:00 | |
-| ☐ | 19 | Final slides + 2–3 minute video recorded on the deployed app | Ramsey | 30/11 07:30 | 30/11 16:30 | |
-| ☐ | 20 | Submit + test on another device + screenshot the confirmation | Hà | 30/11 08:00 | 30/11 17:00 | |
-| 🚨 | — | **Organisers' final deadline** | — | 30/11 10:59 | 30/11 19:59 | |
+| ✅ | — | ES microdata check: codebook, PLAN/BUILD_STEPS update, TODOs | Hà | 29/11 04:00 | 29/11 13:00 | Merged (PR #6) |
+| ✅ | 9 | FastAPI + tests | Ramsey | 29/11 03:00 | 29/11 12:00 | Merged (PR #3) |
+| ✅ | 11a | Deploy the API to Render; keep-awake ping | Ramsey | 29/11 06:00 | 29/11 15:00 | Merged (PR #4). `keep-awake.yml` pings `/health` every 10 min |
+| ✅ | 12 | **B from ES microdata**: `etl_es.py`, `green.py`, Y%, sensitivity checks | Refilwe | 29/11 10:00 | 29/11 19:00 | Merged (PR #7). **Y% 23.2%**, 5 countries, 3,300 firms, max 1.9% switch under ±20% |
+| ✅ | 10 | Streamlit: Home, Score a Profile, Priority Portfolio | Ramsey | 29/11 12:00 | 29/11 21:00 | Merged (PR #11, polish PR #13) |
+| ✅ | 13 | A-Global on Findex (items 1–5) | Hà | 29/11 14:00 | 29/11 23:00 | Items 1–4 PR #9; item 5 PR #16: `/score` and `/explain` with `model: "global"`, bar per economy, `GET /economies`, contract v1.1 §3.1. **Live only after the Render redeploy** |
+| ✅ | 15 | Country Lens: data, clustering, page in the app | Refilwe + Ramsey | 29/11 16:00 | 30/11 01:00 | PR #10 (code) + PR #15 (`app_pages/country_lens.py`, in the nav). k = 4, where next = Tanzania, Rwanda placed from 2017 data |
+| ✅ | 14 | Green matrix + fairness table in the UI | Refilwe + Ramsey | 29/11 20:00 | 30/11 05:00 | PR #10 (component) + PR #11 (fairness table) + PR #14 (green matrix on Portfolio) |
+| ✅ | 18 | README (draft) + LIMITS refresh | Hà | 29/11 22:00 | 30/11 07:00 | PR #12 merged. MODEL_CARD not written yet |
+| ☐ | — | Open a PR for `docs/readme` commit `24eb6f9` (SUBMISSION.md, review fixes, post-merge draft) | Hà | 30/11 11:00 | 30/11 20:00 | Conflicts in `README.md` with PR #16's README lines: keep both |
+| ☐ | 10 | **UI fixes:** sign-in survives a refresh (`st.query_params`); optional customer reference for custom profiles (`custom-KE-0042`, `^[A-Za-z0-9-]{1,20}$`, no names) | Ramsey | 30/11 12:30 | 30/11 21:30 | No API change. Optional and last: `GET /decisions?officer=` to reload history (Render disk is temporary; add a LIMITS line) |
+| 🟡 | 17 | LLM layer: PR, merge, key on Render | Hà | 30/11 12:30 | 30/11 21:30 | `step17/llm-layer` is up to date with main: conflicts resolved, so the rewrite applies to both models. README §5–§6 updated. Left: merge the PR; top up Anthropic credit, run `make llm-cache`, review and `--approve`; set the key and `LLM_ENABLED=true` on Render. **If not done by 12:30, ship with the template** (`LLM_ENABLED=false`) |
+| ❄️ | — | **Code freeze**: bug fixes only after this point | Everyone | **30/11 13:00** | 30/11 22:00 | |
+| 🟡 | 11b | Redeploy API + UI from `main`; phone test over mobile data | Ramsey | 30/11 15:00 | 01/12 00:00 | ⛳ Must-have: the UI is public; left are the redeploy and the phone test. Check `/health` shows `model_versions.global` (and `llm` if Step 17 is in); `/economies` returns 140 rows |
+| ☐ | 19 | Slides + 2–3 minute video recorded on the deployed app | Ramsey | 30/11 18:00 | 01/12 03:00 | **No redeploy after recording.** Numbers only from the artifacts |
+| ☐ | 18 | README + SUBMISSION + LIMITS final; MODEL_CARD (Hà re-checks the numbers) | Refilwe + Hà | 30/11 20:00 | 01/12 05:00 | Apply `docs/drafts/POST_MERGE_UPDATES.md`, then delete it. Add video and slides links. Fix old `pages/3_Country_Lens.py` paths in BUILD_STEPS and PLAN |
+| ☐ | 20 | Submit + test on another device + screenshot the confirmation | Hà | 30/11 21:00 | 01/12 06:00 | |
+| 🚨 | — | **Organisers' final deadline** (23:00 UTC+1) | — | **30/11 22:00** | 01/12 07:00 | 1 h buffer after submission |
 
 ## Hand-offs to watch
 
-- ~~**Hà → Ramsey:** Step 8 unblocks Step 9.~~ ✅ Done: Steps 8 and 9 are merged and the API is live.
-- **Hà → Refilwe:** merge `data/enterprise-surveys` and send the six `es-*.dta` files (not in git). Step 12 can't start without them.
-- **Ramsey:** open a PR for `step10/streamlit-integrations`, then Step 11b (Streamlit Cloud + phone test) by 14:00 UTC.
-- **Refilwe → Ramsey:** green matrix columns locked by 29/11 06:00; `green_matrix.py` component ready by 29/11 20:00.
-- **⛳ at 29/11 14:00:** if it slips, Step 13 (A-Global) is dropped. Nothing is added after the cut-rule point (17:00 UTC).
+- **Ramsey, now:** the two UI fixes by 12:30, then the redeploy and the phone test. (The app is public ✅.)
+- **Hà, now:** PR for `docs/readme` (`24eb6f9`); Step 17 PR by 12:30 or drop it from the demo.
+- **Everyone at 13:00:** code freeze. From then on: deploy, video, docs, submission.
+- **After the video is recorded:** no redeploys. A redeploy wipes `decisions.sqlite` on Render.
+- **Japan time:** Hà's slots from 15:00 UTC are at night (00:00–06:00 JST). If needed, Refilwe takes the final docs check and Ramsey submits.
 
 ## Enterprise Surveys update (29/11)
 
@@ -54,28 +58,25 @@ Key facts:
 - **Two finance layouts.** 2023 files use combined `k82` / `k162`; 2025 files (Kenya, Uganda) use split `k82a`/`k82b` and `k162a`/`k162b`. Electricity cost is `n2b` (annual) in 2023 and `c32b` (monthly) in 2025.
 - **Data policy.** The `.dta` files and every per-firm table stay local. Only aggregates go into git: the country table, and cohorts with n ≥ 20 only if added to the allow-list.
 
+### #TODO Hà
+- [x] **Step 13 item 5, merged (PR #16):** `/score` and `/explain` with `model: "global"` + Findex fields, bar per economy, `GET /economies`, contract v1.1 (§3.1, additive only). Updated with main on 30/11 (after PRs #12–#15): 268 tests pass, `make verify` OK. README §3 and §7 now mention `model: "global"` and `/economies`.
+  - [x] Merged; Model A Africa requests are unchanged, so no UI change is needed.
+  - [ ] After the Render redeploy: `/health` shows `model_versions.global`, and `/economies` returns 140 rows (at 09:40 UTC still the old build).
+- [ ] PR for `docs/readme` commit `24eb6f9` (SUBMISSION.md, review fixes, post-merge draft).
+- [x] Step 17: merge main into `step17/llm-layer` and resolve the conflicts (service, Makefile, README, TASKS); README §5–§6.
+- [ ] Step 17: open the PR and merge it; top up Anthropic credit, run `make llm-cache`, review and `--approve`; set the key and `LLM_ENABLED=true` on Render. If this isn't done by 12:30 UTC, keep `LLM_ENABLED=false`.
+
 ### #TODO Refilwe
-- [x] Pull branch `data/enterprise-surveys`. Get the six `es-*.dta` files from Hà (they are not in git) into `dataset/`, then run `make check-data` (all must be `OK`).
-- [x] Read [docs/es_codebook.md](docs/es_codebook.md), especially §3 (two layouts) and §4 (negative codes = NA).
-- [x] Column list of `green_matrix_country.parquet` locked (BUILD_STEPS 12.5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
-- [x] `src/greenlend/etl_es.py`: 2023 and 2025 layouts mapped → `data/processed/es_firms.parquet` (local); `make green`; `tests/test_etl_es.py`.
-- [x] `src/greenlend/green.py`: Finance Gap (4 items), Green Score (`ge7` 0.35, `ge8d` 0.35, electricity intensity 0.30), pooled weighted median (each country weighted equally), strictly above = high. No `climate_risk` flag (team decision).
-- [x] Electricity intensity added (`n2b` in 2023, `c32b` × 12 in 2025, ÷ `d2`): coverage 85–99% per country.
-- [x] Checks → `artifacts/green_checks.json`: PC1 (agrees with the weights), ±20% sensitivity (max 1.9%), equal-weight Y% (21.3%), Y% by size, `gs_elec` coverage.
-- [x] **Y%** = 23.2% pooled; per country Tanzania 45.1% · Uganda 25.7% · Kenya 17.3% · Ghana 15.0% · Rwanda 13.6%.
-- [x] `artifacts/green_matrix_country.parquet` (`data_source = "es_microdata"`) passes `check_table`; registered in the manifest; `make test` green.
-- [x] Decided: country table only, no cohort table.
-- [ ] `app/components/green_matrix.py` (Step 14). The deployed app shows country points; firm points appear only in local runs and the video.
-- [ ] LIMITS.md section D:
-  - D1: firm data is now real, but thin on green items;
-  - D2: Green Score from 3 items, no `ge7b` / `ge8b`;
-  - D3: the synthetic demo was dropped;
-  - add: 2023 vs 2025 rounds, Rwanda's small sample (358 firms), Philippines is outside East Africa.
+- [ ] MODEL_CARD.md (Step 18) by 20:00 UTC: data, model, metrics, fairness table, limits. Copy numbers from README §3 and LIMITS, don't recompute.
 
 ### #TODO Ramsey
-- [ ] Add `GET /firms/matrix?country=` to `api.py`. It returns the rows of `green_matrix_country.parquet`, and there is **no firm-level endpoint**. Fields (final, PLAN.md §5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
+- [ ] ❌ Dropped unless there is spare time before the freeze: `GET /firms/matrix?country=` in `api.py`. The UI reads the committed `green_matrix_country.parquet` through the component, so the demo doesn't need it. It returns the rows of `green_matrix_country.parquet`, and there is **no firm-level endpoint**. Fields (final, PLAN.md §5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
 - [ ] Tests: every row has `data_source = "es_microdata"`; the `country=` filter works; `n_firms >= 20` on every row; shares are in [0, 1].
 - [ ] Deploy: **no ES `.dta` files** on Render or Streamlit Cloud. Only the committed artifacts are needed.
-- [ ] Page 2: call Refilwe's `green_matrix.py` component. Show `data_source` under the chart. Headline: "Y% of firms are a priority for green lending" (23.2% across 5 African countries), with a country selector.
+- [x] Make the Streamlit Cloud app public (30/11).
+- [ ] Test on a phone over mobile data (⛳). Both URLs are already in the README.
+- [ ] By 12:30 UTC: sign-in survives a refresh (`st.query_params`); optional customer reference for custom profiles, sent as `subject_id = "custom-KE-0042"` (pattern `^[A-Za-z0-9-]{1,20}$`, help text "Not the customer's name"), shown in the decision history; tests for valid, invalid and empty.
+- [ ] Optional, only if everything above is done by 12:30: `GET /decisions?officer=&limit=` to reload history at sign-in, with tests and a contract update.
+- [ ] Redeploy Render and Streamlit Cloud from `main` after the freeze, before recording.
 - [ ] Drop any "Synthetic sample" banner or B-3 work. Step 16 is cancelled.
 - [ ] Slides and video: use Y% from `green_matrix_country.parquet` / `green_checks.json` only, never from the per-firm local view.

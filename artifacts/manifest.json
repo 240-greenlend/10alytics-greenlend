@@ -96,9 +96,31 @@
         "model_a_africa.joblib",
         "metrics.json"
       ]
+    },
+    "global": {
+      "model_version": "global-2026-11-30-1f93233",
+      "trained_at": "2026-11-30T05:36:05+00:00",
+      "git_commit": "1f93233",
+      "trained_on": [
+        "dataset/findex_microdata_2025_labelled_update112425.csv"
+      ],
+      "trained_on_sha256": "59f22173a99edf1206504e50cb9329147eae5e944bd6b75c16df5c1b2034472a",
+      "score_type": "inclusion_score_uncalibrated",
+      "artifacts": [
+        "model_a_global.joblib",
+        "metrics_global.json"
+      ]
     }
   },
   "artifacts": {
+    "country_clusters.json": {
+      "sha256": "a6d0b8fc2ab16b4ae059637ddc30a6369aa3b3c2749e0807ce475afcfc73cefc",
+      "bytes": 3542
+    },
+    "country_clusters.parquet": {
+      "sha256": "d94810b1f4d15231a973f8dcaefd7ae9fc78d295fba7f58343c306baadaca884",
+      "bytes": 16836
+    },
     "green_checks.json": {
       "sha256": "fd83fecb1b8e2b4c913fcee15c3a9e806cd27c27c189e3d947e22e22b3b31c7a",
       "bytes": 4107
@@ -111,9 +133,17 @@
       "sha256": "ca0d712d2ef1d3c3df5ede255df454b8acb6e1edb471cd12191a24fd70b8577a",
       "bytes": 20976
     },
+    "metrics_global.json": {
+      "sha256": "fa1d3fa0b3b9c87e845701f606c6d1ebcf588297d61723d05f9a155b55c0b885",
+      "bytes": 12491
+    },
     "model_a_africa.joblib": {
       "sha256": "e4847d1209b69e927aa6bed215370d416de7822c8985bc324f901e4fc7958bb1",
       "bytes": 1408550
+    },
+    "model_a_global.joblib": {
+      "sha256": "04b2c651cb0dc710d9ff02c3b23fbde8296e97742468f25733af34e4e7c16510",
+      "bytes": 1456614
     },
     "priority_cohorts.parquet": {
       "sha256": "441fa1986fe3e4ffdc19b73df17ec990a4eba672ce0d777e438a38a5cc954a32",
@@ -129,5 +159,5 @@
     "shap": "0.54.1",
     "joblib": "1.6.0"
   },
-  "finalized_at": "2026-11-28T15:33:15+00:00"
+  "finalized_at": "2026-11-30T05:36:05+00:00"
 }

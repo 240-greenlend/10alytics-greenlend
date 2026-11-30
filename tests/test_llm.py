@@ -129,6 +129,21 @@ def test_service_uses_the_rewrite_when_it_passes(svc, monkeypatch):
     assert {k: r[k] for k in r if k not in ("text", "source")} == {k: base[k] for k in base if k not in ("text", "source")}
 
 
+def test_global_model_explanations_are_rewritten_too(svc, monkeypatch):
+    if "global" not in svc.models:
+        pytest.skip("A-Global not loaded")
+    profile = {"economy": "KEN", "location_type": "Rural", "phone": "Yes", "education": "Secondary",
+               "work": "In workforce", "income": "Q2", "age": 34}
+    monkeypatch.setenv("LLM_ENABLED", "false")
+    base = svc.explain(profile, model="global")
+    assert base["source"] == "template" and "bankable bar for Kenya" in base["text"]
+    monkeypatch.setenv("LLM_ENABLED", "true")
+    good = base["text"].replace("Signals that raise the score", "What lifts the score")
+    llm._state.client = FakeClient(text=good)
+    r = svc.explain(profile, model="global")
+    assert r["source"] == "llm" and r["text"] == good and r["model"] == "global"
+
+
 def test_service_keeps_the_template_when_the_llm_fails(svc):
     llm._state.client = FakeClient(error=RuntimeError("down"))
     r = svc.explain(PRESETS[0]["profile"])

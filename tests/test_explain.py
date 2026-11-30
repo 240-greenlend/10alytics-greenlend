@@ -151,3 +151,26 @@ def test_build_text_without_reasons():
 def test_close_score_and_bar_are_not_shown_as_equal():
     t = explain.build_text(0.8235, 0.8237, "Kenya", [], [], explain.MOBILE_WALLET)
     assert t.startswith("Inclusion score 82.3/100, below the bankable bar for Kenya (82.4)")
+
+
+# --- A-Global (Step 13 item 5) ------------------------------------------------------
+
+def test_every_global_category_value_has_a_phrase():
+    for col, values in schemas.GLOBAL_CATEGORIES.items():
+        for v in values:
+            assert explain.phrase_global(col, v)
+    assert explain.phrase_global("age", 41) == "is 41 years old"
+    # No "%" in any phrase: it reads like a probability, and the LLM guardrail bans it.
+    assert not any("%" in p for p in explain.GLOBAL_PHRASES.values())
+    assert not any("%" in p for p in explain.PHRASES.values())
+
+
+@pytest.mark.parametrize("work, phone, product", [
+    ("In workforce", "Yes", "Micro-loan (via mobile money)"),
+    ("In workforce", "No", "Micro-loan"),
+    ("Out of workforce", "Yes", "Mobile-money wallet / savings"),
+    ("Unknown", "Unknown", "Group savings (chama) onboarding"),
+])
+def test_global_product_rule(work, phone, product):
+    assert explain.suggest_product_global({"work": work, "phone": phone}) == product
+    assert product in explain.PRODUCTS

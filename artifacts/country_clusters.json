@@ -1,0 +1,127 @@
+{
+  "scope": "Sub-Saharan Africa",
+  "n_countries": 36,
+  "n_countries_fit": 35,
+  "k": 4,
+  "silhouette": {
+    "3": 0.287,
+    "4": 0.299,
+    "5": 0.298
+  },
+  "features": {
+    "kept": [
+      "account_pct",
+      "mobile_money_pct",
+      "gender_gap_pts",
+      "branches_per_100k",
+      "atms_per_100k",
+      "mm_agents_per_100k"
+    ],
+    "dropped_too_sparse": {},
+    "missing_share": {
+      "account_pct": 0.0,
+      "mobile_money_pct": 0.029,
+      "gender_gap_pts": 0.0,
+      "branches_per_100k": 0.0,
+      "atms_per_100k": 0.0,
+      "mm_agents_per_100k": 0.086
+    },
+    "imputed_with_median": {
+      "mobile_money_pct": 47.464,
+      "mm_agents_per_100k": 1099.531
+    }
+  },
+  "clusters": {
+    "Mid inclusion, many branches": {
+      "n_countries": 5,
+      "description": "Median country: 73% have an account, 48% mobile money, 8 bank branches per 100k adults, gender gap 0 pts.",
+      "examples": [
+        "Mauritius",
+        "South Africa",
+        "Namibia",
+        "Eswatini",
+        "Botswana"
+      ],
+      "medians": {
+        "account_pct": 72.92,
+        "mobile_money_pct": 48.45,
+        "gender_gap_pts": 0.29,
+        "branches_per_100k": 7.95,
+        "atms_per_100k": 41.77,
+        "mm_agents_per_100k": 479.14
+      },
+      "assigned_from_older_data": []
+    },
+    "Mid inclusion, mobile-led, wide gender gap": {
+      "n_countries": 17,
+      "description": "Median country: 60% have an account, 53% mobile money, 3 bank branches per 100k adults, gender gap 10 pts.",
+      "examples": [
+        "Kenya",
+        "Ghana",
+        "Senegal",
+        "Uganda",
+        "Zambia"
+      ],
+      "medians": {
+        "account_pct": 59.83,
+        "mobile_money_pct": 52.85,
+        "gender_gap_pts": 10.4,
+        "branches_per_100k": 3.28,
+        "atms_per_100k": 6.28,
+        "mm_agents_per_100k": 2874.61
+      },
+      "assigned_from_older_data": [
+        "Rwanda"
+      ]
+    },
+    "Low inclusion, many branches": {
+      "n_countries": 6,
+      "description": "Median country: 49% have an account, 43% mobile money, 7 bank branches per 100k adults, gender gap 8 pts.",
+      "examples": [
+        "Gabon",
+        "Congo, Rep.",
+        "Zimbabwe",
+        "Ethiopia",
+        "Gambia, The"
+      ],
+      "medians": {
+        "account_pct": 49.18,
+        "mobile_money_pct": 43.33,
+        "gender_gap_pts": 7.78,
+        "branches_per_100k": 7.24,
+        "atms_per_100k": 10.61,
+        "mm_agents_per_100k": 87.5
+      },
+      "assigned_from_older_data": []
+    },
+    "Low inclusion, few branches": {
+      "n_countries": 7,
+      "description": "Median country: 36% have an account, 19% mobile money, 2 bank branches per 100k adults, gender gap 8 pts.",
+      "examples": [
+        "Comoros",
+        "Congo, Dem. Rep.",
+        "Sierra Leone",
+        "Guinea",
+        "Madagascar"
+      ],
+      "medians": {
+        "account_pct": 36.05,
+        "mobile_money_pct": 19.36,
+        "gender_gap_pts": 7.76,
+        "branches_per_100k": 2.13,
+        "atms_per_100k": 2.65,
+        "mm_agents_per_100k": 1018.49
+      },
+      "assigned_from_older_data": []
+    }
+  },
+  "assigned_from_older_data": {
+    "Rwanda": 2017
+  },
+  "assigned_rule": "No Findex 2024 survey: placed in the nearest cluster using its latest survey (>= 2017), not used to build the clusters, never 'where next'",
+  "where_next": [
+    "Tanzania"
+  ],
+  "where_next_rule": "green quadrant 'Priority for green lending' (Step 12) AND a mobile-led cluster",
+  "data_source": "findex_2024_country+imf_fas"
+}

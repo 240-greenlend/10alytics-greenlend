@@ -87,14 +87,18 @@ def _encoder() -> OneHotEncoder:
     return OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=30, sparse_output=False)
 
 
-def build_models(pos_weight: float, cfg: Config) -> dict[str, Pipeline]:
-    """Return the two candidate pipelines. Encoding lives inside each pipeline."""
+def build_models(pos_weight: float, cfg: Config, cat: list[str] | None = None,
+                 num: list[str] | None = None) -> dict[str, Pipeline]:
+    """Return the two candidate pipelines. Encoding lives inside each pipeline.
+    `cat` / `num` default to Model A Africa's features (A-Global passes its own)."""
     weight = None if cfg.calibrate else "balanced"
+    cat = list(cat or schemas.CAT_FEATURES)
+    num = list(num or schemas.NUM_FEATURES)
 
     logreg = Pipeline([
         ("pre", ColumnTransformer([
-            ("cat", _encoder(), schemas.CAT_FEATURES),
-            ("num", StandardScaler(), schemas.NUM_FEATURES),
+            ("cat", _encoder(), cat),
+            ("num", StandardScaler(), num),
         ])),
         ("model", LogisticRegression(max_iter=2000, class_weight=weight)),
     ])
@@ -112,8 +116,8 @@ def build_models(pos_weight: float, cfg: Config) -> dict[str, Pipeline]:
         lgbm_model = CalibratedClassifierCV(lgbm_model, method="isotonic", cv=5)
     lgbm = Pipeline([
         ("pre", ColumnTransformer([
-            ("cat", _encoder(), schemas.CAT_FEATURES),
-            ("num", "passthrough", schemas.NUM_FEATURES),
+            ("cat", _encoder(), cat),
+            ("num", "passthrough", num),
         ])),
         ("model", lgbm_model),
     ])
@@ -446,9 +450,9 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train Model A (Inclusion Likelihood)")
-    parser.add_argument("--model", choices=["africa"], default="africa",
-                        help="'global' (Findex) comes in Step 13")
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument("--model", choices=["africa", "global"], default="africa",
+                        help="africa = Zindi (Steps 5-8); global = Findex 2025 (Step 13, train_global.py)")
+    parser.add_argument("--data", type=Path, default=None, help="default: the processed file for --model")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--manifest", type=Path, default=None,
                         help="manifest to update (default: <out-dir>/manifest.json)")
@@ -461,7 +465,11 @@ def main() -> None:
 
     cfg = (Config.quick if args.quick else Config)(seed=args.seed, calibrate=args.calibrate,
                                                    bar_policy=args.bar_policy)
-    train(args.data, args.out_dir, cfg, args.manifest)
+    if args.model == "global":
+        from greenlend import train_global
+        train_global.train(args.data or train_global.DEFAULT_DATA, args.out_dir, cfg, args.manifest)
+    else:
+        train(args.data or DEFAULT_DATA, args.out_dir, cfg, args.manifest)
 
 
 if __name__ == "__main__":

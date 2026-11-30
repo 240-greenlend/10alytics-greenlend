@@ -5,9 +5,12 @@ Both the FastAPI wrapper (api.py, Step 9) and the Streamlit UI fallback
 answer. The contract is docs/api_contract.md; keep the two in sync.
 
 What is real today and what is a stub (see `health()["stubs"]`):
-- score()    REAL: model_a_africa.joblib + bankable_bar from metrics.json
+- score()    REAL: model_a_africa.joblib + bankable_bar from metrics.json;
+             model="global": model_a_global.joblib + per-economy bar from
+             metrics_global.json (Step 13, loaded only if both files are present)
 - explain()  REAL: SHAP top-3 reasons + template text + product rule (Step 7);
              optional Claude rewrite when LLM_ENABLED (Step 17, source "llm")
+- economies() REAL: the 140 Findex economies A-Global accepts, with their bar
 - cohorts()  REAL from artifacts/priority_cohorts.parquet (Step 6); falls back to
              3 stub rows only if that file is missing
 - presets()  REAL: hand-made profiles from presets.py
@@ -37,15 +40,19 @@ import numpy as np
 import pandas as pd
 
 from greenlend import artifacts, llm, schemas
-from greenlend.explain import Explainer, explain_rows, suggest_product
+from greenlend.explain import Explainer, explain_rows, explain_rows_global, suggest_product
 from greenlend.presets import PRESETS
 
 DEFAULT_ARTIFACT_DIR = Path(__file__).resolve().parents[2] / "artifacts"
 MODEL_FILE = "model_a_africa.joblib"
 METRICS_FILE = "metrics.json"
 COHORTS_FILE = "priority_cohorts.parquet"
+GLOBAL_MODEL_FILE = "model_a_global.joblib"
+GLOBAL_METRICS_FILE = "metrics_global.json"
 
 ZINDI_SOURCE = "zindi_financial_inclusion_africa"
+FINDEX_SOURCE = "worldbank_findex_2025_microdata"
+DATA_SOURCES = {"africa": ZINDI_SOURCE, "global": FINDEX_SOURCE}
 STUB_SOURCE = "stub_example"  # rows invented for development, never real data
 COUNTRY_CODE = {"Kenya": "KE", "Rwanda": "RW", "Tanzania": "TZ", "Uganda": "UG"}  # for cohort_id
 
@@ -64,7 +71,7 @@ class InvalidProfileError(ValueError):
 
 
 class UnknownModelError(ValueError):
-    """The requested model ("global") has no artifact yet."""
+    """The requested model is not loaded (e.g. "global" without model_a_global.joblib)."""
 
 
 class ArtifactError(ValueError):
@@ -124,6 +131,36 @@ def validate_profile(profile: dict[str, Any]) -> dict[str, Any]:
     if errors:
         raise InvalidProfileError("; ".join(errors))
     return {k: clean[k] for k in schemas.MODEL_FEATURES}
+
+
+def validate_global_profile(profile: dict[str, Any], economies: dict[str, str]) -> dict[str, Any]:
+    """validate_profile() for A-Global: the 7 Findex features, or InvalidProfileError.
+
+    `economy` must be one of the ISO3 codes the model was trained on (metrics_global.json).
+    Extra keys are stripped, gender included, exactly as for Model A Africa."""
+    errors: list[str] = []
+    clean: dict[str, Any] = {}
+    economy = profile.get("economy")
+    if not isinstance(economy, str) or economy not in economies:
+        errors.append(f"economy={economy!r} is not one of the {len(economies)} Findex 2025 ISO3 codes "
+                      "(GET /economies)")
+    else:
+        clean["economy"] = str(economy)
+    for col, allowed in schemas.GLOBAL_CATEGORIES.items():
+        value = profile.get(col)
+        if not isinstance(value, str) or value not in allowed:
+            errors.append(f"{col}={value!r} is not one of {allowed}")
+        else:
+            clean[col] = str(value)
+    lo, hi = schemas.GLOBAL_AGE_RANGE
+    value = profile.get("age")
+    if not _is_number(value) or not lo <= value <= hi or int(value) != value:
+        errors.append(f"age={value!r} must be a whole number in [{lo}, {hi}]")
+    else:
+        clean["age"] = int(value)
+    if errors:
+        raise InvalidProfileError("; ".join(errors))
+    return {k: clean[k] for k in schemas.GLOBAL_FEATURES}
 
 
 def _sha256(path: Path) -> str:
@@ -196,8 +233,25 @@ class GreenLendService:
         self.bankable_bar_source: str = self.metrics.get("bankable_bar_source", "unknown")
         self.model_versions = {"africa": self.metrics["model_version"]}
 
+        # A-Global (Step 13): served only when its model and its per-economy bars exist.
+        # Older metrics_global.json files (before item 5) have no bars, so it stays off.
+        self.global_metrics: dict[str, Any] = {}
+        self.economies: dict[str, str] = {}
+        self.bankable_bar_by_economy: dict[str, float] = {}
+        global_model_path = self.artifact_dir / GLOBAL_MODEL_FILE
+        global_metrics_path = self.artifact_dir / GLOBAL_METRICS_FILE
+        if global_model_path.exists() and global_metrics_path.exists():
+            gm = json.loads(global_metrics_path.read_text())
+            if gm.get("bankable_bar_by_economy") and gm.get("economies"):
+                self.models["global"] = joblib.load(global_model_path)
+                self.global_metrics = gm
+                self.economies = dict(gm["economies"])
+                self.bankable_bar_by_economy = {e: float(v) for e, v in gm["bankable_bar_by_economy"].items()}
+                self.model_versions["global"] = gm["model_version"]
+
         # SHAP explainer rebuilt from the saved model at startup (no explainer file committed).
-        self.explainers = {name: Explainer(pipe) for name, pipe in self.models.items()}
+        features = {"africa": schemas.MODEL_FEATURES, "global": schemas.GLOBAL_FEATURES}
+        self.explainers = {name: Explainer(pipe, features[name]) for name, pipe in self.models.items()}
 
         self.stubs: list[str] = []
 
@@ -222,17 +276,28 @@ class GreenLendService:
         llm.load_prebuilt(self.artifact_dir / LLM_PREBUILT_FILE)
 
         # Hash every artifact that changes an answer, so /health changes when any of them does.
-        self.artifact_hashes = {p.name: _sha256(p) for p in (model_path, metrics_path, cohort_path)
-                                if p.exists()}
+        served = [model_path, metrics_path, cohort_path]
+        if "global" in self.models:
+            served += [global_model_path, global_metrics_path]
+        self.artifact_hashes = {p.name: _sha256(p) for p in served if p.exists()}
         combined = "\n".join(f"{name}:{h}" for name, h in sorted(self.artifact_hashes.items()))
         self.artifact_hash = hashlib.sha256(combined.encode()).hexdigest()
 
     # -- helpers --------------------------------------------------------------
-    def bar_for(self, country: str) -> float:
-        """The operating bar for this person: their country's bar, or the overall bar."""
+    def bar_for(self, country: str, model: str = "africa") -> float:
+        """The operating bar for this person: their country's bar, or the overall bar.
+        For model="global", `country` is the ISO3 economy code."""
+        if model == "global":
+            return self.bankable_bar_by_economy.get(country, float(self.global_metrics["bankable_bar"]))
         if self.bar_policy == "per_country":
             return self.bankable_bar_by_country.get(country, self.bankable_bar)
         return self.bankable_bar
+
+    def _clean(self, profile: dict[str, Any], model: str) -> tuple[dict[str, Any], list[str], str]:
+        """(clean profile, feature order, the key that picks the bar) for this model."""
+        if model == "global":
+            return validate_global_profile(profile, self.economies), schemas.GLOBAL_FEATURES, "economy"
+        return validate_profile(profile), schemas.MODEL_FEATURES, "country"
 
     def _model(self, model: str):
         if model not in self.models:
@@ -242,28 +307,32 @@ class GreenLendService:
     # -- public methods (docs/api_contract.md) --------------------------------
     def score(self, profile: dict[str, Any], model: str = "africa") -> dict[str, Any]:
         pipe = self._model(model)
-        clean = validate_profile(profile)
-        s = float(pipe.predict_proba(pd.DataFrame([clean])[schemas.MODEL_FEATURES])[0, 1])
-        bar = self.bar_for(clean["country"])
+        clean, features, where = self._clean(profile, model)
+        s = float(pipe.predict_proba(pd.DataFrame([clean])[features])[0, 1])
+        bar = self.bar_for(clean[where], model)
         return {
             "inclusion_score": round(s, 4),
             "score_type": "ranking_score",
             "segment": SEGMENT_HIGH if s >= bar else SEGMENT_LOW,
             "bankable_bar": round(bar, 4),
-            "bar_policy": self.bar_policy,
+            "bar_policy": self.global_metrics.get("bar_policy", "per_country") if model == "global" else self.bar_policy,
             "model": model,
             "model_version": self.model_versions[model],
-            "data_source": ZINDI_SOURCE,
+            "data_source": DATA_SOURCES[model],
         }
 
     def explain(self, profile: dict[str, Any], model: str = "africa") -> dict[str, Any]:
         result = self.score(profile, model)
-        clean = validate_profile(profile)
-        detail = explain_rows(self.explainers[model], pd.DataFrame([clean]), [result["inclusion_score"]],
-                              [result["bankable_bar"]], self.bar_policy)[0]
+        clean, _, _ = self._clean(profile, model)
+        if model == "global":
+            detail = explain_rows_global(self.explainers[model], pd.DataFrame([clean]), [result["inclusion_score"]],
+                                         [result["bankable_bar"]], self.economies, result["bar_policy"])[0]
+        else:
+            detail = explain_rows(self.explainers[model], pd.DataFrame([clean]), [result["inclusion_score"]],
+                                  [result["bankable_bar"]], self.bar_policy)[0]
         source = "template"
-        # Step 17: optional rewrite. The template is always built first; any LLM problem
-        # (off, timeout, error, guardrail) keeps it. Only the paragraph is sent.
+        # Step 17: optional rewrite, for both models. The template is always built first; any
+        # LLM problem (off, timeout, error, guardrail) keeps it. Only the paragraph is sent.
         rewritten = llm.rewrite(detail["text"], detail["suggested_product"])
         if rewritten:
             detail["text"], source = rewritten, "llm"
@@ -278,6 +347,11 @@ class GreenLendService:
                 and (job is None or r["job_type"] == job)]
         rows.sort(key=lambda r: r["share_look_bankable"] * r["n_unbanked"], reverse=True)
         return copy.deepcopy(rows[:max(0, int(limit))])
+
+    def economies_list(self) -> list[dict[str, Any]]:
+        """The economies model="global" accepts, sorted by name (empty if A-Global is not loaded)."""
+        return sorted(({"economy": e, "name": n, "bankable_bar": round(self.bar_for(e, "global"), 4)}
+                       for e, n in self.economies.items()), key=lambda r: r["name"])
 
     def presets(self) -> list[dict[str, Any]]:
         return copy.deepcopy(PRESETS)
