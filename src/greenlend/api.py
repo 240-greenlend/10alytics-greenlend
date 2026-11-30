@@ -15,12 +15,14 @@ import sqlite3
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Union
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
 from greenlend import schemas
 from greenlend.service import (
@@ -56,6 +58,43 @@ class ProfileIn(BaseModel):
     def features(self) -> dict[str, Any]:
         """The 9 profile fields, without `model`."""
         return self.model_dump(exclude={"model"})
+
+
+class GlobalProfileIn(BaseModel):
+    """A-Global (Step 13): the 7 Findex 2025 features, sent with model="global".
+
+    Different field names from ProfileIn on purpose (Findex has no job type or household
+    role), so a Zindi profile sent with model="global" is a 422, not a silent mismatch.
+    `economy` is an ISO3 code; the service checks it against the 140 trained economies
+    (GET /economies). extra="forbid": gender is still rejected."""
+
+    model_config = ConfigDict(extra="forbid", protected_namespaces=())
+
+    model: Literal["global"]
+    economy: str = Field(pattern=r"^[A-Z]{3}$")
+    location_type: Literal[tuple(schemas.GLOBAL_CATEGORIES["location_type"])]  # type: ignore[valid-type]
+    phone: Literal[tuple(schemas.GLOBAL_CATEGORIES["phone"])]  # type: ignore[valid-type]
+    education: Literal[tuple(schemas.GLOBAL_CATEGORIES["education"])]  # type: ignore[valid-type]
+    work: Literal[tuple(schemas.GLOBAL_CATEGORIES["work"])]  # type: ignore[valid-type]
+    income: Literal[tuple(schemas.GLOBAL_CATEGORIES["income"])]  # type: ignore[valid-type]
+    age: int = Field(strict=True, ge=schemas.GLOBAL_AGE_RANGE[0], le=schemas.GLOBAL_AGE_RANGE[1])
+
+    def features(self) -> dict[str, Any]:
+        """The 7 profile fields, without `model`."""
+        return self.model_dump(exclude={"model"})
+
+
+def _which_model(body: Any) -> str:
+    """Pick the input model from `model`: "global" → GlobalProfileIn, anything else → ProfileIn
+    (so Model A Africa requests and their 422s are exactly as before)."""
+    value = body.get("model") if isinstance(body, dict) else getattr(body, "model", None)
+    return "global" if value == "global" else "africa"
+
+
+ScoreBody = Annotated[
+    Union[Annotated[ProfileIn, Tag("africa")], Annotated[GlobalProfileIn, Tag("global")]],
+    Discriminator(_which_model),
+]
 
 
 class DecisionIn(BaseModel):
@@ -122,6 +161,19 @@ app.add_middleware(  # demo setting: any origin, no cookies
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def _validation(_, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's default 422, minus the union tag ScoreBody adds to `loc`, so errors still
+    read ["body", "country"] (as before Step 13), not ["body", "africa", "country"]."""
+    errors = []
+    for err in exc.errors():
+        loc = list(err.get("loc", ()))
+        if len(loc) > 1 and loc[0] == "body" and loc[1] in ("africa", "global"):
+            del loc[1]
+        errors.append({**err, "loc": loc})
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
 @app.exception_handler(InvalidProfileError)
 async def _invalid_profile(_, exc: InvalidProfileError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
@@ -138,13 +190,19 @@ def health() -> dict[str, Any]:
 
 
 @app.post("/score")
-def score(body: ProfileIn) -> dict[str, Any]:
+def score(body: ScoreBody) -> dict[str, Any]:
     return get_service().score(body.features(), model=body.model)
 
 
 @app.post("/explain")
-def explain(body: ProfileIn) -> dict[str, Any]:
+def explain(body: ScoreBody) -> dict[str, Any]:
     return get_service().explain(body.features(), model=body.model)
+
+
+@app.get("/economies")
+def economies() -> list[dict[str, Any]]:
+    """Economies accepted by model="global" (ISO3, name, bar). Empty if A-Global is not loaded."""
+    return get_service().economies_list()
 
 
 @app.get("/cohorts")

@@ -76,6 +76,19 @@ def test_explainer_adds_up_for_the_global_model(run):
     np.testing.assert_allclose(contrib.sum(axis=1) + e.base_value, np.log(p / (1 - p)), atol=1e-6)
 
 
+def test_bars_per_economy(run):
+    _, _, m, sample = run
+    assert set(m["bankable_bar_by_economy"]) == set(sample["economy"]) == set(m["economies"])
+    assert all(0 < v < 1 for v in m["bankable_bar_by_economy"].values())
+    assert m["economies"]["KEN"] == "Kenya" and m["bar_policy"] == "per_country"
+
+
+def test_weighted_quantile():
+    v, w = np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0, 10.0])
+    assert train_global.weighted_quantile(v, w, 0.5) == 3.0
+    assert train_global.weighted_quantile(v, np.ones(3), 0.5) == 2.0
+
+
 def test_weighted_recall_at_k():
     y = np.array([1, 0, 1, 0])
     s = np.array([0.9, 0.8, 0.7, 0.1])

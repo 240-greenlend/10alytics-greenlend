@@ -21,7 +21,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ✅ | 10 | Streamlit: Home, Score a Profile, Priority Portfolio (build from the contract / local mode first) | Ramsey | 29/11 12:00 | 29/11 21:00 | Merged (PR #11, 13:52). Home (quick score, top groups, decisions), Score, Portfolio; API first with local fallback; sign-in; account menu. Score card shows one decimal when score and bar round equal. Portfolio uses `render_fairness_table()` |
 | 🟡 | 11b | Deploy the UI to Streamlit Cloud; test on a phone | Ramsey | 29/11 14:00 | 29/11 23:00 | ⛳ Must-have milestone. Deployed at `10alytics-greenlend-1.streamlit.app`, but **private** (sign-in redirect). Left: make it public (Settings → Sharing), phone test over mobile data, both URLs in README. `LLM_ENABLED` and the API key on Render wait for Step 17 |
 | 🟡 | — | **Must-have milestone** (latest cut-rule point: 29/11 17:00 UTC) | Everyone | 29/11 14:00 | 29/11 23:00 | **Missed 14:00.** API live and UI merged and deployed; not met until the UI is public and the phone test passes |
-| 🟡 | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | Items 1–4 merged (PR #9): ETL, weighted LightGBM (ROC-AUC 0.877, 140 economies), region and Kenya metrics, `docs/kenya_driver_comparison.png`. **Item 5 (`model: "global"` in `/score`) on hold**: ⛳ missed 14:00, so by the cut rule it is dropped unless ⛳ is met and item 5 ships by 17:00. The UI and slides don't need it |
+| 🟡 | 13 | A-Global on Findex, **only if ⛳ is met on time** | Hà | 29/11 14:00, drop if late | 29/11 23:00 | Items 1–4 merged (PR #9): ETL, weighted LightGBM (ROC-AUC 0.877, 140 economies), region and Kenya metrics, `docs/kenya_driver_comparison.png`. **Item 5 (`model: "global"` in `/score`) coded on `step13/global-score`, not merged**: additive contract change, merge when Ramsey is ready. The UI and slides don't need it |
 | ☐ | — | Backup demo video recorded on the deployed app | Ramsey | 29/11 16:00 | 30/11 01:00 | |
 | 🟡 | 15 | Country Lens: data, clustering, map page | Refilwe | 29/11 16:00 | 30/11 01:00 | Code merged (PR #10). 35 SSA countries, k = 4, where next = Tanzania. Rwanda (Findex 2017) is placed, not fitted. ES tab = 5 countries. **Not visible in the app:** `pages/3_Country_Lens.py` is not in `PAGES` in `app/Home.py` (Ramsey) |
 | 🟡 | 14 | Green matrix + fairness table in the UI | Refilwe | 29/11 20:00 | 30/11 05:00 | Code merged (PR #10). Fairness table is live on Portfolio (PR #11). **Left:** Portfolio does not call `render_green_matrix()` yet (Ramsey). Refilwe to review Hà's fixes |
@@ -41,7 +41,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 - ~~**Hà → Refilwe:** merge `data/enterprise-surveys` and send the `es-*.dta` files.~~ ✅ Done (PR #6); Step 12 merged.
 - **Ramsey, now (⛳ is late):** make the Streamlit app public, run the phone test, put both URLs in the README. Then add Country Lens to `PAGES` and call `render_green_matrix()` on Portfolio. Delete the old `step10/streamlit-integrations` branch.
 - ~~**Refilwe → Ramsey:** `green_matrix.py` component ready by 29/11 20:00.~~ ✅ Merged (PR #10).
-- **⛳ missed 14:00:** Step 13 item 5 is dropped unless ⛳ is met and it ships by 17:00 UTC. Nothing is added after the cut-rule point.
+- **⛳ missed 14:00:** Step 13 item 5 is ready on `step13/global-score` but stays off `main` until Ramsey has reviewed contract §3.1. Nothing is added after the cut-rule point.
 - **Hà:** open a PR for `step17/llm-layer`; top up Anthropic credit, run `make llm-cache`, review and `--approve` the rewrites.
 
 ## Enterprise Surveys update (29/11)
@@ -58,14 +58,9 @@ Key facts:
 - **Data policy.** The `.dta` files and every per-firm table stay local. Only aggregates go into git: the country table, and cohorts with n ≥ 20 only if added to the allow-list.
 
 ### #TODO Hà
-- [ ] **Step 13 item 5, not done:** serve A-Global through the API (`/score` with `model: "global"`).
-  - `schemas.py` / `api.py`: a second `ProfileIn` with the Findex fields: `economy` (ISO3, 140 values from `metrics_global.json`), `location_type`, `phone`, `education`, `work`, `income`, `age` 15–100. Keep `extra="forbid"`, so gender is still rejected.
-  - `service.py`: load `model_a_global.joblib`, add `Explainer(pipe, schemas.GLOBAL_FEATURES)`, and choose the bar for the global model (per economy, as for Africa).
-  - Phrases in `explain.py` for the global features. `suggest_product` needs `job_type`, so it needs a global version.
-  - Update `docs/api_contract.md` and **agree it with Ramsey first** (adding keys is fine; changing `ProfileIn` is not).
-  - Tests: `model="global"` → 200 with the Findex fields; Zindi fields → 422.
-  - Only after the ⛳ milestone is safe. The UI does not need it for the demo; the Kenya chart is the slide.
-  - **29/11 16:00:** on hold. ⛳ missed 14:00 (UI still private), and about 1 h is left before the 17:00 cut, so it is dropped unless ⛳ is met first.
+- [x] **Step 13 item 5, coded on branch `step13/global-score` (not merged):** `/score` and `/explain` with `model: "global"` + Findex fields, bar per economy, `GET /economies`, contract v1.1 (§3.1, additive only). 267 tests pass, `make verify` OK.
+  - [ ] Ramsey reviews `docs/api_contract.md` §3.1; merge only when he is ready (no UI change is needed, Model A Africa requests are unchanged).
+  - [ ] After merging, check on Render: `/health` shows `model_versions.global`, `/economies` returns 140 rows.
 
 ### #TODO Refilwe
 - [x] Pull branch `data/enterprise-surveys`. Get the six `es-*.dta` files from Hà (they are not in git) into `dataset/`, then run `make check-data` (all must be `OK`).

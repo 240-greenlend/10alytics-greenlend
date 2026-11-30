@@ -11,9 +11,11 @@ How it works
 2. SHAP values of one-hot columns are summed back to the 9 original features.
    Units: log-odds (they add up to the model's raw score; see tests).
 3. Top 3 positive and top 3 negative features → phrases → one paragraph.
-4. Not listed as reasons: country (market context; the bar is per country), and
+4. Not listed as reasons: country / economy (market context; the bar is per country), and
    location_type for Tanzania (its urban/rural flag looks inverted, EDA §3b).
-5. Wording follows LIMITS.md B3: "signals that raise / lower the score", never
+5. A-Global (Step 13) uses the same steps with the Findex features
+   (GLOBAL_PHRASES, suggest_product_global, explain_rows_global).
+6. Wording follows LIMITS.md B3: "signals that raise / lower the score", never
    "because of"; the score is a ranking, never a probability.
 """
 
@@ -68,6 +70,23 @@ def suggest_product(profile: dict[str, Any]) -> str:
     return GROUP_SAVINGS
 
 
+def suggest_product_global(profile: dict[str, Any]) -> str:
+    """Product rule for A-Global (Findex has no job type, only in / out of the workforce).
+
+    Same products and order of reasoning as suggest_product(), on the fields Findex has:
+    1. in the workforce → micro-loan, "(via mobile money)" when the person has a phone
+       (Findex can't tell a formal job or farming apart, so no salary account / agri loan)
+    2. phone            → mobile-money wallet / savings
+    3. otherwise        → group savings (chama) onboarding
+    """
+    phone = profile["phone"] == "Yes"
+    if profile["work"] == "In workforce":
+        return MICRO_LOAN + (VIA_MOBILE if phone else "")
+    if phone:
+        return MOBILE_WALLET
+    return GROUP_SAVINGS
+
+
 # --- Phrases: (feature, value) → words. One per value of every category. ------
 
 PHRASES: dict[tuple[str, str], str] = {
@@ -112,19 +131,49 @@ NUMERIC_PHRASES: dict[str, str] = {
     "household_size": "lives in a household of {value}",
 }
 
+# A-Global (Findex 2025). "Unknown" = missing, don't know or refused in the survey.
+GLOBAL_PHRASES: dict[tuple[str, str], str] = {
+    ("location_type", "Rural"): "lives in a rural area",
+    ("location_type", "Urban"): "lives in an urban area",
+    ("location_type", "Unknown"): "did not state a rural or urban area",
+    ("phone", "Yes"): "has a mobile phone",
+    ("phone", "No"): "has no mobile phone",
+    ("phone", "Unknown"): "did not say whether they have a mobile phone",
+    ("education", "Primary or less"): "has primary education or less",
+    ("education", "Secondary"): "has secondary education",
+    ("education", "Tertiary"): "has tertiary education",
+    ("education", "Unknown"): "did not state an education level",
+    ("work", "In workforce"): "is in the workforce",
+    ("work", "Out of workforce"): "is out of the workforce",
+    ("work", "Unknown"): "did not state whether they work",
+    ("income", "Q1 (poorest)"): "is in the poorest 20% of households in their economy",
+    ("income", "Q2"): "is in the second-poorest 20% of households in their economy",
+    ("income", "Q3"): "is in the middle 20% of households in their economy",
+    ("income", "Q4"): "is in the second-richest 20% of households in their economy",
+    ("income", "Q5 (richest)"): "is in the richest 20% of households in their economy",
+    ("income", "Unknown"): "did not state a household income",
+}
+GLOBAL_NUMERIC_PHRASES: dict[str, str] = {"age": "is {value} years old"}
+
 TOP_K = 3
 MIN_IMPACT = 0.05  # |log-odds| below this is noise, not a reason
 
 # Never given as a reason. Country is market context, not something about the person
 # (the bar is already per country; "barrier: lives in Tanzania" helps no one).
 # Its SHAP value still counts in the score; it is just not listed.
-CONTEXT_FEATURES = {"country"}
+CONTEXT_FEATURES = {"country", "economy"}
 
 
 def phrase(feature: str, value: Any) -> str:
     if feature in NUMERIC_PHRASES:
         return NUMERIC_PHRASES[feature].format(value=int(value))
     return PHRASES[(feature, str(value))]
+
+
+def phrase_global(feature: str, value: Any) -> str:
+    if feature in GLOBAL_NUMERIC_PHRASES:
+        return GLOBAL_NUMERIC_PHRASES[feature].format(value=int(value))
+    return GLOBAL_PHRASES[(feature, str(value))]
 
 
 def _join(parts: list[str]) -> str:
@@ -187,20 +236,21 @@ class Explainer:
         return pd.DataFrame({f: sv[:, idx].sum(axis=1) for f, idx in self.groups.items()}, index=X.index)
 
 
-def reasons(contrib: pd.Series, profile: dict[str, Any], k: int = TOP_K) -> tuple[list[dict], list[dict]]:
+def reasons(contrib: pd.Series, profile: dict[str, Any], k: int = TOP_K,
+            phrase_fn=phrase) -> tuple[list[dict], list[dict]]:
     """Top-k positive and top-k negative reasons, strongest first."""
     rows = []
     for feature, impact in contrib.items():
         if feature in CONTEXT_FEATURES:
             continue
-        if feature == "location_type" and profile["country"] == "Tanzania":
-            continue  # inverted flag in the data (EDA §3b): never a reason for TZ
+        if feature == "location_type" and profile.get("country") == "Tanzania":
+            continue  # inverted flag in the Zindi data (EDA §3b): never a reason for TZ
         if abs(impact) < MIN_IMPACT:
             continue
         value = profile[feature]
         if isinstance(value, np.generic):
             value = value.item()
-        rows.append({"feature": feature, "value": value, "phrase": phrase(feature, value),
+        rows.append({"feature": feature, "value": value, "phrase": phrase_fn(feature, value),
                      "impact": round(float(impact), 4)})
     pos = sorted((r for r in rows if r["impact"] > 0), key=lambda r: -r["impact"])[:k]
     neg = sorted((r for r in rows if r["impact"] < 0), key=lambda r: r["impact"])[:k]
@@ -238,4 +288,20 @@ def explain_rows(explainer: Explainer, X: pd.DataFrame, scores: np.ndarray, bars
         product = suggest_product(profile)
         out.append({"positives": pos, "negatives": neg, "suggested_product": product,
                     "text": build_text(float(s), float(b), profile["country"], pos, neg, product, bar_policy)})
+    return out
+
+
+def explain_rows_global(explainer: Explainer, X: pd.DataFrame, scores: np.ndarray, bars: np.ndarray,
+                        economy_names: dict[str, str], bar_policy: str = "per_country") -> list[dict[str, Any]]:
+    """explain_rows() for A-Global: Findex features, global phrases and product rule.
+    The bar is per economy; the text names the economy ("bankable bar for Kenya")."""
+    contrib = explainer.contributions(X)
+    out = []
+    for (i, row), s, b in zip(X[schemas.GLOBAL_FEATURES].iterrows(), scores, bars):
+        profile = row.to_dict()
+        pos, neg = reasons(contrib.loc[i], profile, phrase_fn=phrase_global)
+        product = suggest_product_global(profile)
+        name = economy_names.get(profile["economy"], profile["economy"])
+        out.append({"positives": pos, "negatives": neg, "suggested_product": product,
+                    "text": build_text(float(s), float(b), name, pos, neg, product, bar_policy)})
     return out
