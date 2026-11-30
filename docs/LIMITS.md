@@ -230,7 +230,11 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 
 ### C3. Human in the loop
 - **Say:** "Amina accepts, edits or rejects every suggestion; the AI never decides."
-- **Limit:** on the free hosting tier the decision log isn't permanent. The demo offers a CSV download; production would use a proper database.
+- **What is logged:** subject id, decision, edited text, officer name, model version and time. **Never a profile.**
+  - A sample customer is logged as `preset-wanjiru`.
+  - A custom profile is logged as `custom-<reference>`. The reference is typed by the officer (letters, digits and dashes, at least one digit, so a plain name is rejected), or generated, e.g. `KE-482913`.
+- **Limit:** the reference check blocks names, but not every identifier. An officer could still type a national ID or a phone number. The help text says "not the customer's name"; production would issue references from the bank's own system.
+- **Limit:** on the free hosting tier the decision log isn't permanent (E3). The demo also offers a CSV download; production would use a proper database.
 
 ---
 
@@ -313,8 +317,12 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 - **Say:** "The demo runs on free tiers. That's a cost choice, not an architecture limit."
 - **Limits:**
   - Render's free API sleeps when idle: the first call can take about 30 s. A GitHub Action pings `/health` every 10 minutes, and the app switches to **local mode** (same code and model, in-process) instead of waiting. The footer shows which one served the answer.
-  - The decision log (`decisions.sqlite`) is not permanent on Render; local mode keeps decisions in the session, with a CSV download.
-- **Scale path:** add auth, a Postgres decision store and scheduled retraining when new Findex or Enterprise Surveys rounds arrive.
+  - The decision log (`decisions.sqlite`) is not permanent on Render: **a redeploy wipes it**, so we don't redeploy after recording the video. Local mode keeps decisions in the session, with a CSV download.
+  - **Sign-in is a name, not an account.** There is no password. The name is kept in the URL (`?officer=Amina`) so a refresh keeps you signed in, and your decision history is loaded back from `GET /decisions?officer=`.
+  - **The decision history is public in the demo.** Anyone who types the same name, or calls `GET /decisions?officer=` with it, sees that officer's subject ids and decisions. It never contains profiles, scores or customer names.
+  - The demo was deployed from Ramsey's fork while the repo was private. The repo is now public under the `240-greenlend` organization, with Ramsey as admin, so Render and Streamlit Cloud can deploy from it directly.
+- **If asked "Can anyone see Amina's decisions?":** "In this demo, yes: sign-in is just a name, so the judges can try it without an account. The log only holds subject ids and decisions, never profiles. Production would put the bank's login (SSO) in front, with one store per bank."
+- **Scale path:** add auth (bank SSO), a Postgres decision store and scheduled retraining when new Findex or Enterprise Surveys rounds arrive.
 
 ---
 

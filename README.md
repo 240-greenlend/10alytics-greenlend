@@ -190,7 +190,7 @@ All files were downloaded on 2026-11-28. Enterprise Surveys variables and codes:
 Requirements: **Python 3.12** (`.python-version`). On macOS, LightGBM needs `libomp`; on Linux it needs `libgomp1` (already in `packages.txt` for Streamlit Cloud).
 
 ```bash
-git clone https://github.com/Haha6400/10alytics-greenlend.git && cd 10alytics-greenlend
+git clone https://github.com/240-greenlend/10alytics-greenlend.git && cd 10alytics-greenlend
 python3.12 -m venv .venv && source .venv/bin/activate
 brew install libomp                                   # macOS only
 pip install -r requirements.txt && pip install -e .   # versions are pinned: the model is a pickle
