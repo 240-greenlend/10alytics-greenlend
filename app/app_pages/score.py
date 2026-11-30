@@ -117,6 +117,7 @@ if submitted:
     p = profile()
     ref = st.session_state.get("form_ref", "").strip()
     st.session_state["editing"] = False
+    st.session_state.pop("decided", None)  # new score, new decision allowed
     if ref and not REF_PATTERN.match(ref):
         st.session_state.pop("result", None)
         st.error("Customer reference: use letters, digits and dashes, with at least one "
@@ -141,6 +142,7 @@ def save(kind: str, edited_text: str | None = None) -> None:
         "officer": ui.officer() or None,
         "model_version": result["model_version"],
     })
+    st.session_state["decided"] = kind  # one decision per score
     st.session_state["toast"] = (f"Saved: {kind}"
                                  + ("" if where == "api" else " (kept in this session)"))
 
@@ -167,12 +169,17 @@ if result:
         st.badge(f"Reference {sid.removeprefix('custom-')}", icon=":material/tag:",
                  color="blue", help="Saved with your decision. Note it to find this person later.")
     ui.score_card(result, st.session_state.get("result_country", ""))
+    done = st.session_state.get("decided")
     with st.container(horizontal=True):
         st.button("Accept", type="primary", icon=":material/check:", key="accept",
-                  on_click=save, args=("accept",))
-        st.button("Edit", icon=":material/edit:", key="edit",
+                  on_click=save, args=("accept",), disabled=bool(done))
+        st.button("Edit", icon=":material/edit:", key="edit", disabled=bool(done),
                   on_click=lambda: st.session_state.update(editing=True))
-        st.button("Reject", icon=":material/close:", key="reject", on_click=save, args=("reject",))
+        st.button("Reject", icon=":material/close:", key="reject", on_click=save,
+                  args=("reject",), disabled=bool(done))
+    if done:
+        st.caption(f"Decision saved: {done}. Score again to decide on another person.")
+    st.caption(f"Saved as {sid.removeprefix('custom-')}. GreenLend stores references, not names.")
     if st.session_state.get("editing"):
         edit_dialog()
 
