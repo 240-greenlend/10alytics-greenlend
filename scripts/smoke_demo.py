@@ -140,9 +140,11 @@ def check_explanation(svc, profile: dict, label: str, verbose: bool) -> dict | N
     text = r.get("text", "")
     check(bool(text) and "[placeholder" not in text and "None" not in text,
           f"{label}: text is filled in (no placeholder / None)")
-    lead = "Prioritised" if r.get("segment") == "underserved_likely" else "Not a priority"
-    if lead.lower() not in text.lower():
-        warn(f"{label}: text does not start the way the segment suggests (expected '{lead}...')")
+    # The text states the side of the bar ("… at or above the bankable bar …" / "… below …").
+    # An LLM rewrite may rephrase it, so a mismatch is only a warning.
+    side = "at or above" if r.get("segment") == "underserved_likely" else "below"
+    if side not in text.lower():
+        warn(f"{label}: text does not say the score is '{side}' the bar, as the segment suggests")
 
     check(r.get("source") in {"template", "llm"}, f"{label}: source is template/llm ({r.get('source')})")
 

@@ -178,6 +178,7 @@ def test_africa_profile_with_global_model_raises(svc):
 
 def test_economies_list(svc):
     rows = svc.economies_list()
+    assert all(r["data_source"] == "worldbank_findex_2025_microdata" for r in rows)
     assert len(rows) == 140 and rows == sorted(rows, key=lambda r: r["name"])
     assert all(0 < r["bankable_bar"] < 1 for r in rows)
 

@@ -112,7 +112,7 @@ Send `model: "global"` **with these 7 fields instead of the 9 above** (Findex ha
 - A Zindi profile with `model: "global"`, or Findex fields without it, is a **422**.
 - `/cohorts`, `/presets` and the Portfolio stay Model A Africa only.
 
-**`GET /economies`** → `[{"economy": "ALB", "name": "Albania", "bankable_bar": 0.4629}, …]`, 140 rows sorted by name, for a country selector. Empty list if A-Global is not loaded.
+**`GET /economies`** → `[{"economy": "ALB", "name": "Albania", "bankable_bar": 0.4629, "data_source": "worldbank_findex_2025_microdata"}, …]`, 140 rows sorted by name, for a country selector. Empty list if A-Global is not loaded.
 
 ## 4. Outputs
 

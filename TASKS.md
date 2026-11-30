@@ -25,7 +25,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ✅ | 13 | A-Global on Findex (items 1–5) | Hà | 29/11 14:00 | 29/11 23:00 | Items 1–4 PR #9; item 5 PR #16: `/score` and `/explain` with `model: "global"`, bar per economy, `GET /economies`, contract v1.1 §3.1. **Live only after the Render redeploy** |
 | ✅ | 15 | Country Lens: data, clustering, page in the app | Refilwe + Ramsey | 29/11 16:00 | 30/11 01:00 | PR #10 (code) + PR #15 (`app_pages/country_lens.py`, in the nav). k = 4, where next = Tanzania, Rwanda placed from 2017 data |
 | ✅ | 14 | Green matrix + fairness table in the UI | Refilwe + Ramsey | 29/11 20:00 | 30/11 05:00 | PR #10 (component) + PR #11 (fairness table) + PR #14 (green matrix on Portfolio) |
-| ✅ | 18 | README (draft) + LIMITS refresh | Hà | 29/11 22:00 | 30/11 07:00 | PR #12 merged. MODEL_CARD not written yet |
+| ✅ | 18 | README (draft) + LIMITS refresh | Hà | 29/11 22:00 | 30/11 07:00 | PR #12 merged. MODEL_CARD drafted by Hà (`fix/docs-model-card`), numbers checked against the artifacts |
 | ✅ | — | `docs/SUBMISSION.md` + review fixes (commit `24eb6f9`) | Hà | 30/11 11:00 | 30/11 20:00 | Cherry-picked into PR #18 (README conflict resolved: both bullets kept) |
 | ✅ | — | MANUAL_TEST (Steps 10–17), TRAINING (A-Global, other jobs), LIMITS fixes | Hà | 30/11 11:00 | 30/11 20:00 | In PR #18, separate commit |
 | ☐ | 10 | **UI fixes:** sign-in survives a refresh (`st.query_params`); optional customer reference for custom profiles (`custom-KE-0042`, `^[A-Za-z0-9-]{1,20}$`, no names) | Ramsey | 30/11 12:30 | 30/11 21:30 | No API change. Optional and last: `GET /decisions?officer=` to reload history (Render disk is temporary; add a LIMITS line) |
@@ -33,7 +33,7 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ❄️ | — | **Code freeze**: bug fixes only after this point | Everyone | **30/11 13:00** | 30/11 22:00 | |
 | 🟡 | 11b | Redeploy API + UI from `main`; phone test over mobile data | Ramsey | 30/11 15:00 | 01/12 00:00 | ⛳ Must-have: the UI is public; left are the redeploy and the phone test. Check `/health` shows `model_versions.global` (and `llm` if Step 17 is in); `/economies` returns 140 rows |
 | ☐ | 19 | Slides + 2–3 minute video recorded on the deployed app | Ramsey | 30/11 18:00 | 01/12 03:00 | **No redeploy after recording.** Numbers only from the artifacts |
-| ☐ | 18 | README + SUBMISSION + LIMITS final; MODEL_CARD (Hà re-checks the numbers) | Refilwe + Hà | 30/11 20:00 | 01/12 05:00 | Apply `docs/drafts/POST_MERGE_UPDATES.md`, then delete it. Add video and slides links. Fix old `pages/3_Country_Lens.py` paths in BUILD_STEPS and PLAN |
+| ☐ | 18 | README + SUBMISSION + LIMITS final; MODEL_CARD (Hà re-checks the numbers) | Refilwe + Hà | 30/11 20:00 | 01/12 05:00 | Left: video and slides links; flip "off in the demo" in README §2 and SUBMISSION §2 once the LLM is on in Render; Refilwe reads MODEL_CARD. (Old Country Lens paths fixed.) |
 | ☐ | 20 | Submit + test on another device + screenshot the confirmation | Hà | 30/11 21:00 | 01/12 06:00 | |
 | 🚨 | — | **Organisers' final deadline** (23:00 UTC+1) | — | **30/11 22:00** | 01/12 07:00 | 1 h buffer after submission |
 
@@ -60,7 +60,7 @@ Key facts:
 - **Data policy.** The `.dta` files and every per-firm table stay local. Only aggregates go into git: the country table, and cohorts with n ≥ 20 only if added to the allow-list.
 
 ### #TODO Refilwe
-- [ ] MODEL_CARD.md (Step 18) by 20:00 UTC: data, model, metrics, fairness table, limits. Copy numbers from README §3 and LIMITS, don't recompute.
+- [ ] Review MODEL_CARD.md (draft by Hà, numbers from the artifacts) by 20:00 UTC: wording, anything missing.
 
 ### #TODO Ramsey
 - [ ] ❌ Dropped unless there is spare time before the freeze: `GET /firms/matrix?country=` in `api.py`. The UI reads the committed `green_matrix_country.parquet` through the component, so the demo doesn't need it. It returns the rows of `green_matrix_country.parquet`, and there is **no firm-level endpoint**. Fields (final, PLAN.md §5): `country, iso3, survey_year, n_firms, finance_gap, green_score, quadrant, share_priority_firms, share_conditions_firms, share_partners_firms, share_monitor_firms, data_source`.
