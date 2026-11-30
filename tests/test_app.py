@@ -131,7 +131,7 @@ def test_changed_preset_is_saved_as_custom():
     score_button(at).click().run()
     assert at.session_state["form_age_of_respondent"] == 60
     at.button(key="reject").click().run()
-    assert at.session_state["decisions"][0]["subject_id"] == "custom"
+    assert at.session_state["decisions"][0]["subject_id"].startswith("custom-")
 
 
 def test_edit_saves_the_edited_text():
@@ -354,6 +354,15 @@ def test_customer_reference_becomes_the_subject_id():
     score_button(at).click().run()
     assert not at.exception
     assert at.session_state["subject_id"] == "custom-KE-0042"
+
+
+def test_custom_profile_without_reference_gets_one_generated():
+    at = run("app_pages/score.py")
+    at.number_input(key="form_age_of_respondent").set_value(44).run()
+    score_button(at).click().run()
+    sid = at.session_state["subject_id"]
+    assert sid.startswith("custom-KE-") and sid != "custom"
+    assert len(sid.removeprefix("custom-KE-")) == 6
 
 
 def test_customer_reference_rejects_a_name():
