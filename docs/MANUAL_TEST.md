@@ -359,7 +359,7 @@ python -c "import json; c=json.load(open('artifacts/country_clusters.json')); pr
 - [ ] Rerunning `make countries` gives the same files (`git status` clean).
 - [ ] `pytest -q tests/test_countries.py` passes.
 
-## Step 17 — LLM rewrite (optional, off by default)
+## Step 17 — LLM rewrite (optional; off by default, on in the demo)
 
 ```bash
 pytest -q tests/test_llm.py
@@ -377,7 +377,7 @@ make llm-cache ARGS="--dry-run"        # the 15 templates that would be sent (no
 - [ ] `artifacts/llm/rewrites.json`: 15 entries, all `"reviewed": true`. Read a few: each keeps the score and the product, adds no advice, and has no "%", "probability" or "because".
 - [ ] With a wrong key or no network and `LLM_ENABLED=true`, a profile that isn't pre-built still returns within ~3 s with `source "template"`.
 - [ ] In the app, the score card shows "AI-written" under a rewrite and "Template" otherwise.
-- [ ] On Render (after the key is set as a secret and `LLM_ENABLED=true`): `/health → llm.enabled true`, `llm.prebuilt 15`.
+- [x] On Render (key set as a secret, `LLM_ENABLED=true`, 30/11): `/health → llm.enabled true`, `llm.prebuilt 15`; `/explain` for Wanjiru returns `source "llm"`.
 - [ ] `.env` is not tracked: `git check-ignore -v .env`.
 
 ---

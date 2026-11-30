@@ -21,7 +21,9 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 5. **X% depends on the bar:** 7% of the unbanked at the median bar, between 1% (strict) and 26% (lenient).
 6. **The Green Score is a transparent proxy** built from only 3 survey items (CO₂ monitoring, energy management, electricity intensity) for 3,300 real firms in 5 African countries. It is not an environmental rating. Changing any weight by ±20% moves at most 1.9% of firms.
 
-**Scale path:** the same pipeline already runs on Global Findex 2025 (140 economies, 2024 data).
+7. **The AI only rephrases, and a person read every demo rewrite.** A guardrail keeps the score and the product; 3 of the 15 demo rewrites still broke our rules and were redone. In the demo, sign-in is just a name and the decision history is public: it holds subject ids and decisions, never profiles.
+
+**Scale path:** the same pipeline already runs on Global Findex 2025 (140 economies, 2024 data), served by the same API (`"model": "global"`).
 
 ---
 
@@ -230,7 +232,11 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 
 ### C3. Human in the loop
 - **Say:** "Amina accepts, edits or rejects every suggestion; the AI never decides."
-- **Limit:** on the free hosting tier the decision log isn't permanent. The demo offers a CSV download; production would use a proper database.
+- **What is logged:** subject id, decision, edited text, officer name, model version and time. **Never a profile.**
+  - A sample customer is logged as `preset-wanjiru`.
+  - A custom profile is logged as `custom-<reference>`. The reference is typed by the officer (letters, digits and dashes, at least one digit, so a plain name is rejected), or generated, e.g. `KE-482913`.
+- **Limit:** the reference check blocks names, but not every identifier. An officer could still type a national ID or a phone number. The help text says "not the customer's name"; production would issue references from the bank's own system.
+- **Limit:** on the free hosting tier the decision log isn't permanent (E3). The demo also offers a CSV download; production would use a proper database.
 
 ---
 
@@ -294,7 +300,7 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 
 ### E2. Template explanations (optional AI rewrite)
 - **Say:** "Explanations come from the model's SHAP values turned into sentences by a template. An optional AI rewrite only rephrases them."
-- **AI rewrite** (Step 17, off by default, `LLM_ENABLED`):
+- **AI rewrite** (Step 17, `LLM_ENABLED`; off by default in the code, **on in the demo** since 30/11, `/health → llm.enabled: true, prebuilt: 15`):
   - it only rewrites the template, which stays the source of truth;
   - a guardrail rejects any rewrite that changes the score ("82/100"), drops the suggested product, runs over 700 characters, or uses banned words ("probability", "chance", "%", "because", "creditworthy", "repay", any gender word);
   - if there is no answer within 3 s, or anything fails, the template is shown;
@@ -313,8 +319,12 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 - **Say:** "The demo runs on free tiers. That's a cost choice, not an architecture limit."
 - **Limits:**
   - Render's free API sleeps when idle: the first call can take about 30 s. A GitHub Action pings `/health` every 10 minutes, and the app switches to **local mode** (same code and model, in-process) instead of waiting. The footer shows which one served the answer.
-  - The decision log (`decisions.sqlite`) is not permanent on Render; local mode keeps decisions in the session, with a CSV download.
-- **Scale path:** add auth, a Postgres decision store and scheduled retraining when new Findex or Enterprise Surveys rounds arrive.
+  - The decision log (`decisions.sqlite`) is not permanent on Render: **a redeploy wipes it**, so we don't redeploy after recording the video. Local mode keeps decisions in the session, with a CSV download.
+  - **Sign-in is a name, not an account.** There is no password. The name is kept in the URL (`?officer=Amina`) so a refresh keeps you signed in, and your decision history is loaded back from `GET /decisions?officer=`.
+  - **The decision history is public in the demo.** Anyone who types the same name, or calls `GET /decisions?officer=` with it, sees that officer's subject ids and decisions. It never contains profiles, scores or customer names.
+  - The demo was deployed from Ramsey's fork while the repo was private. The repo is now public under the `240-greenlend` organization, with Ramsey as admin, so Render and Streamlit Cloud can deploy from it directly.
+- **If asked "Can anyone see Amina's decisions?":** "In this demo, yes: sign-in is just a name, so the judges can try it without an account. The log only holds subject ids and decisions, never profiles. Production would put the bank's login (SSO) in front, with one store per bank."
+- **Scale path:** add auth (bank SSO), a Postgres decision store and scheduled retraining when new Findex or Enterprise Surveys rounds arrive.
 
 ---
 
