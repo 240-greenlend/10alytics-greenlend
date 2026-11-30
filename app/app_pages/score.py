@@ -1,6 +1,7 @@
 """Score a profile: pick or enter a person, see score + reasons, then Accept / Edit / Reject."""
 
 import re
+import secrets
 
 import pandas as pd
 import streamlit as st
@@ -51,10 +52,20 @@ def apply_preset() -> None:
 REF_PATTERN = re.compile(r"^(?=.*\d)[A-Za-z0-9][A-Za-z0-9-]{0,39}$")
 
 
+COUNTRY_CODES = {"Kenya": "KE", "Rwanda": "RW", "Tanzania": "TZ", "Uganda": "UG"}
+
+
+def new_reference(country: str) -> str:
+    """A fresh reference such as KE-482913, for a custom profile with none typed in."""
+    return f"{COUNTRY_CODES.get(country, 'XX')}-{secrets.randbelow(10**6):06d}"
+
+
 def subject_id(p: dict, pick: str | None, ref: str) -> str:
+    """Preset id for an unchanged sample; otherwise custom-<reference>, generated
+    when the officer typed none, so every custom person can be told apart."""
     if pick and presets[pick]["profile"] == p:
         return pick
-    return f"custom-{ref}" if ref else "custom"
+    return f"custom-{ref or new_reference(p['country'])}"
 
 
 def profile() -> dict:
@@ -94,7 +105,8 @@ with st.form("profile", border=True):
     st.text_input("Customer reference (optional)", key="form_ref", max_chars=40,
                   placeholder="e.g. KE-0042",
                   help="Your own ID for this person, so you can find the decision later. "
-                       "Letters, digits and dashes, with at least one digit. Never a name.")
+                       "Leave it empty and one is made for you. Letters, digits and "
+                       "dashes, with at least one digit. Never a name.")
     submitted = st.form_submit_button("Score this person", type="primary",
                                       icon=":material/query_stats:", key="score_btn")
 
@@ -150,6 +162,10 @@ def edit_dialog() -> None:
 result = st.session_state.get("result")
 if result:
     st.subheader("Result", icon=":material/insights:")
+    sid = st.session_state.get("subject_id", "")
+    if sid.startswith("custom-"):
+        st.badge(f"Reference {sid.removeprefix('custom-')}", icon=":material/tag:",
+                 color="blue", help="Saved with your decision. Note it to find this person later.")
     ui.score_card(result, st.session_state.get("result_country", ""))
     with st.container(horizontal=True):
         st.button("Accept", type="primary", icon=":material/check:", key="accept",
