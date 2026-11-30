@@ -229,8 +229,12 @@ Demo flow, with the API running:
 - [ ] **Navigation:** 4 pages: Home, Score, Portfolio, Countries. There is no Streamlit sidebar.
 - [ ] **Home:** quick score, the top groups to approach, and "Your decisions today". "Open" on a group opens the Portfolio already filtered.
 - [ ] **Score page:** choose the sample customer "Wanjiru". The customer card shows her story. The score card shows **"89 / 100"** with the caption "ranking score … not a probability", and no "%" next to the score.
-- [ ] Positive and negative reasons appear in two columns, with the suggested product. Under the text: "Template" (or "AI-written" when Step 17 is on).
+- [ ] Positive and negative reasons appear in two columns, with the suggested product. Under the text: "AI-written" (LLM on, as in the demo) or "Template".
+- [ ] Before deciding, the page says "Product is based on the main job; use Edit if the person has other income." 
 - [ ] Accept, Edit and Reject work. Edit opens a prefilled text box. The decision appears in "Your decisions" and in the CSV download ("Download as CSV").
+- [ ] **One decision per score:** after Accept, Edit or Reject, the three buttons are disabled and the page says "Decision saved: accept. Score again to decide on another person." Scoring again (or Quick score on Home) enables them.
+- [ ] **Custom profile:** change a field of a sample (or fill the form), leave "Customer reference" empty, score, Accept: the page says "Saved as KE-…. GreenLend stores references, not names." A reference without a digit (e.g. "Jane Doe") is rejected.
+- [ ] Refresh the page: you stay signed in (`?officer=` in the URL), and your decisions come back on Home.
 - [ ] When score and bar round to the same number, both show one decimal (e.g. "81.6 / 100, bar 82.4"), never "82 below 82".
 - [ ] **Portfolio page:** the country, location, phone and job filters work. The headline X% is visible. The table is sorted by reachable people. The caption says "Cohorts with fewer than 20 people are hidden".
 - [ ] Clicking a cohort shows a live score and SHAP reasons for its `representative_profile`.

@@ -123,6 +123,8 @@ Every number below comes from a committed artifact:
 
 ## 8. Limitations
 
+- One job type per person: the survey records a single income source, but real livelihoods are often mixed (farming plus trading, casual work, remittances). The score, the reasons and the product rule see only that one label; the officer can edit the product (LIMITS A7).
+- No customer names are stored, by design: a decision is saved against a reference such as `KE-482913` (LIMITS E4).
 - Old, four-country training data (2016–18). A-Global (2024) is the up-to-date cross-check, but its target includes mobile money, so the Kenya comparison is about drivers, not rates.
 - The score is a ranking, not a probability. Calibration was not done.
 - SHAP shows what the model relies on, not causes. A phone alone doesn't open an account.
