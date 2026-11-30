@@ -8,8 +8,6 @@
 |---|---|
 | 🖥️ **Live app** (Streamlit) | https://10alytics-greenlend-1.streamlit.app |
 | ⚙️ **Live API** (FastAPI on Render) | https://greenlend-api.onrender.com · interactive docs at [`/docs`](https://greenlend-api.onrender.com/docs) · status at [`/health`](https://greenlend-api.onrender.com/health) |
-| 🎬 **Demo video** (2 min) | _link added at submission_ |
-| 📊 **Slides** | _link added at submission_ |
 
 > The API runs on Render's free tier and sleeps when idle, so the first request can take about 30 s. The app never waits for it: if the API is slow, the app scores **in-process** with the same code and model files, and the footer shows "Local mode".
 
