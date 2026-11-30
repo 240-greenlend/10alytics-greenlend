@@ -196,6 +196,7 @@ def score_card(result: dict[str, Any], country: str) -> None:
         with right:
             st.markdown("**Suggested product**")
             st.markdown(f":material/redeem: {result.get('suggested_product', 'n/a')}")
+            st.caption("Based on the main job; edit if the person has other income.")
             if result.get("text"):
                 st.markdown("**Why**")
                 st.write(result["text"])
