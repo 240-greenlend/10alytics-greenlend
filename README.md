@@ -91,6 +91,7 @@ A bar per country closes the country gap. It does not close the gender or rural 
 ### Model A-Global (scale path)
 
 - The same pipeline on **Global Findex 2025: 144,090 people in 140 economies**, survey-weighted. Hold-out ROC-AUC **0.877**, PR-AUC 0.945 (base rate 71%).
+- **Served by the same API:** `/score` and `/explain` take `"model": "global"`, with a bar per economy (weighted median out-of-fold score of account holders: Kenya 88 · Uganda 66 · Tanzania 46). The app's screens stay on Model A Africa.
 - **Kenya, then and now:** in 2016–18 a mobile phone was the strongest signal (27% of the explanation). In 2024, with 90% of Kenyans banked, work (28%), education (24%) and income (16%) decide who is still left out.
 
 ![Kenya driver comparison](docs/kenya_driver_comparison.png)
@@ -231,6 +232,8 @@ Full contract: [docs/api_contract.md](docs/api_contract.md).
 | `GET /presets` | The five sample customers |
 | `POST /decisions` | Log Accept / Edit / Reject (subject id only, never a profile) |
 | `GET /health` | Model versions, artifact hashes, bars, library check |
+| `POST /score`, `POST /explain` with `"model": "global"` | A-Global (Findex 2025, 140 economies): 7 Findex fields, bar per economy. See [api_contract §3.1](docs/api_contract.md) |
+| `GET /economies` | The 140 economies A-Global accepts (ISO3, name, bankable bar) |
 
 ```bash
 curl -s -X POST https://greenlend-api.onrender.com/explain -H 'Content-Type: application/json' -d '{
@@ -241,6 +244,8 @@ curl -s -X POST https://greenlend-api.onrender.com/explain -H 'Content-Type: app
 ```
 
 The response contains `"inclusion_score": 0.8877`, `"segment": "underserved_likely"`, `"bankable_bar": 0.8237`, the reasons, and `"suggested_product": "Micro-loan (via mobile money)"`. Sending `gender_of_respondent` returns **422**.
+
+A-Global example: `{"model": "global", "economy": "KEN", "location_type": "Rural", "phone": "Yes", "education": "Secondary", "work": "In workforce", "income": "Q2", "age": 34}` returns a score of 90/100 against Kenya's bar of 88, and suggests "Micro-loan (via mobile money)".
 
 ## 8. Responsible AI: fairness, privacy and limits
 
