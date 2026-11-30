@@ -1,6 +1,6 @@
 # API contract: `greenlend.service` ↔ FastAPI ↔ Streamlit
 
-**Owner:** Hà (service) · **Consumers:** Ramsey (API Step 9, UI Step 10) · **Status:** v1.1, 2026-11-30 (adds `model="global"`, §3.1, and `GET /economies`; nothing in v1 changed)
+**Owner:** Hà (service) · **Consumers:** Ramsey (API Step 9, UI Step 10) · **Status:** v1.2, 2026-11-30 (v1.1 added `model="global"` §3.1 and `GET /economies`; v1.2 adds `GET /decisions` §4.7, `data_source` on `/economies`, and `llm` in `/health`; nothing in v1 changed)
 
 This file is the agreement between the model side and the API/UI side. Build against it now: `service.py` already returns these shapes. Since Step 7 nothing is stubbed (`health()["stubs"] == []`). If a method is ever stubbed again, only the **values** change, never the keys.
 
@@ -15,11 +15,11 @@ This file is the agreement between the model side and the API/UI side. Build aga
 | Method | Status | Becomes real in |
 |---|---|---|
 | `score()` | ✅ **Real**: trained model + `bankable_bar` from `metrics.json` | (done) |
-| `explain()` | ✅ **Real**: SHAP top-3 reasons from the deployed model + template text + product rule; `source: "template"` | (done, Step 7) |
+| `explain()` | ✅ **Real**: SHAP top-3 reasons from the deployed model + template text + product rule. `source: "template"`, or `"llm"` when the Claude rewrite passes the guardrail (on in the demo) | (done, Steps 7 and 17) |
 | `cohorts()` | ✅ **Real**: 81 cohorts from `artifacts/priority_cohorts.parquet` (built by `make priority`). Falls back to 3 stub rows (`data_source: "stub_example"`) only if the file is missing | (done, Step 6) |
 | `presets()` | ✅ **Real**: 5 hand-made profiles in [`presets.py`](../src/greenlend/presets.py) | (done) |
 | `health()` | ✅ **Real**; `stubs` lists what is still stubbed | (done) |
-| `/decisions` | Lives in the **API only** (SQLite). In local mode the UI keeps decisions in `st.session_state` + CSV download | Step 9 (Ramsey) |
+| `/decisions` | ✅ **Real**, API only (SQLite): `POST` saves a decision (§4.6), `GET ?officer=` returns an officer's history (§4.7). In local mode the UI keeps decisions in `st.session_state` + CSV download | (done, Step 9, PRs #3 and #17) |
 | `model="global"` | ✅ **Real**: A-Global on Findex 2025 (140 economies), its own input fields (§3.1), bar per economy. Loaded only if `model_a_global.joblib` and a `metrics_global.json` with `bankable_bar_by_economy` exist; otherwise `UnknownModelError` as before | (done, Step 13 item 5) |
 | `economies()` | ✅ **Real**: `GET /economies`, the economies `model="global"` accepts | (done, Step 13 item 5) |
 
@@ -220,6 +220,8 @@ Query names map to service arguments: `location` → `location_type`, `phone` �
 - `environment_ok` is false if the running scikit-learn or LightGBM differ from the versions the model was saved with (`manifest.json → environment`). Install the pinned `requirements.txt`. `version_mismatches` lists `{package: {saved_with, running}}`.
 - `bankable_bar` in `/health` is the overall median (reference). With `bar_policy: "per_country"` the segment uses `bankable_bar_by_country[country]`, which is also what `/score` returns as `bankable_bar`.
 - `bankable_bar_source` says where the bar came from (`oof_5fold` = median out-of-fold score of account holders). The bar and the deployed model come from the same training run; `metrics.json → bankable_bar_check` records that the deployed model flags about X% of the unbanked (reference run: 6.0% vs 7.0%, tolerance 3 pts).
+
+**`llm` block** (Step 17): `{"enabled": true, "model": "claude-opus-5-5", "timeout_s": 3.0, "prebuilt": 15, "stats": {"prebuilt_hit": 5, …}}`. `stats` counts pre-built hits (`prebuilt_hit`), cache hits, live calls (`calls`), rewrites shown (`used`) and each fallback reason (`timeout`, `error:…`, `rejected:…`). It never contains the key.
 
 ### 4.6 `POST /decisions` (API only, not in the service)
 ```

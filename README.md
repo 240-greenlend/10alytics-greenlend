@@ -8,8 +8,6 @@
 |---|---|
 | 🖥️ **Live app** (Streamlit) | https://10alytics-greenlend-1.streamlit.app |
 | ⚙️ **Live API** (FastAPI on Render) | https://greenlend-api.onrender.com · interactive docs at [`/docs`](https://greenlend-api.onrender.com/docs) · status at [`/health`](https://greenlend-api.onrender.com/health) |
-| 🎬 **Demo video** (2–3 min) | _link added at submission_ |
-| 📊 **Slides** | _link added at submission_ |
 
 > The API runs on Render's free tier and sleeps when idle, so the first request can take about 30 s. The app never waits for it: if the API is slow, the app scores **in-process** with the same code and model files, and the footer shows "Local mode".
 
@@ -279,6 +277,7 @@ A-Global example: `{"model": "global", "economy": "KEN", "location_type": "Rural
 - **Gender is never a model input.** It is blocked at the API (422) and stripped in the core. It is used only to audit outcomes (§3, Fairness).
 - **Segments, not individuals.** The deployed app shows groups of 20 or more people. The per-person list exists only on a laptop and is never deployed.
 - **Human in the loop.** Every suggestion is a proposal that the officer accepts, edits or rejects.
+- **No customer names, by design.** A decision is saved against a reference (`preset-wanjiru`, or `custom-KE-482913` for a custom profile), never a name, a profile or a score (only an edited text, if the officer edits it). In a bank, the reference would be the customer ID from its own system.
 - **Demo sign-in is a name, not an account.** The decision history is visible to anyone who uses the same name. It never holds profiles, and a redeploy wipes it. Production would add the bank's login and a proper database.
 - **Explanations say "signals", not "because".** SHAP shows correlation, not cause. The text comes from a template. In the demo a Claude rewrite rephrases it:
   - it must keep the score and the product, and can't use words like "probability" or "because"; otherwise the template is shown;
@@ -288,6 +287,7 @@ A-Global example: `{"model": "global", "economy": "KEN", "location_type": "Rural
   - the training data is a 2016–18 survey of four countries;
   - Tanzania's urban/rural flag looks inverted, so location is never given as a reason there;
   - LightGBM beats the baseline only slightly (+0.017 PR-AUC, 95% CI includes 0);
+  - the survey records **one job type per person**, but real livelihoods are often mixed (farming plus trading, remittances), so the score and the product rule see only part of someone's income; the officer can edit the product;
   - the Green Score is a proxy built from 3 survey items;
   - Rwanda's country data is from 2017.
 

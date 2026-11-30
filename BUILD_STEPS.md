@@ -305,7 +305,7 @@ Commit only the allow-listed artifacts (see the data policy at the top). `make t
 
 ✅ **Done when:** `make pipeline` from a clean checkout recreates every artifact.
 
-### Step 9 — Service layer + FastAPI (`src/greenlend/service.py`, `api.py`)
+### Step 9 — Service layer + FastAPI (`src/greenlend/service.py`, `api.py`) ✅ Done (PRs #3, #17)
 **9a. `service.py`: all the logic, no web code.** Both the API and the UI (in fallback mode) import it, so they always give the same answer.
 ```python
 class GreenLendService:
@@ -344,7 +344,7 @@ def get_service() -> GreenLendService: ...
 
 ✅ **Done when:** `make api` works, `/docs` shows every endpoint, and `make test` passes.
 
-### Step 10 — Streamlit UI, pages 1–2 (`app/`) 🔀 (can start against a mocked API after Step 9.1)
+### Step 10 — Streamlit UI, pages 1–2 (`app/`) ✅ Done (PRs #11, #13, #19, #22, #23)
 - `app/Home.py`: title, one-line pitch, Amina persona card, links to the pages, and a footer with `model_version` from `/health`.
 - `app/api_client.py`: **API first, in-process fallback.** Render's free tier sleeps, and the first request after a nap can take longer than any sensible timeout, so the UI must never wait on it.
 ```python
@@ -387,7 +387,7 @@ def call(method: str, **kwargs) -> tuple[dict, str]:
 
 ✅ **Done when:** the full demo story (preset → score → Accept → cohorts → click → explanation) works against the local API **and** with the API stopped (local mode).
 
-### Step 11 — Deploy ⛳ (must-have checkpoint)
+### Step 11 — Deploy ⛳ (must-have checkpoint) ✅ Live 2026-11-30 (API on Render, public UI on Streamlit Cloud)
 **API on Render**
 1. Add `render.yaml`:
 ```yaml
@@ -469,7 +469,7 @@ services:
 
 ✅ **Done when:** Y% (per country) and the sensitivity results exist; `green_matrix_country.parquet` passes `check_table`; every row has `data_source`; no firm-level file is tracked by git.
 
-### Step 13 — A-Global on Findex 2025 🔀 🟡 Items 1–4 merged 2026-11-29 · item 5 coded on `step13/global-score` (not merged)
+### Step 13 — A-Global on Findex 2025 ✅ Done (items 1–4 PR #9, item 5 PR #16)
 
 > **Done (branch `step13/A-Global-Findex`):**
 > - `etl_findex.py` (`make etl-findex`) reads **only** 13 raw columns, so no account-derived column can leak. Output: 144,090 rows, **140 economies**, nothing dropped (`data/processed/findex_clean.parquet`, local).
@@ -490,7 +490,7 @@ services:
 >   - Story: "Phones were the gateway; now that 90% of Kenyans are included, work, education and income decide who is still left out."
 > - Tests: `tests/test_etl_findex.py`, `tests/test_train_global.py`. The SHAP of the global model adds up to its log-odds.
 >
-> **Item 5, coded on branch `step13/global-score` (waits for Ramsey before merging):**
+> **Item 5, merged in PR #16 and live on Render:**
 > - `train_global.py` now records a **bar per economy**: weighted median out-of-fold score of account holders (same operating point as Model A Africa). Kenya 0.876 · Tanzania 0.459 · Uganda 0.657 · overall 0.798. The model and every metric are unchanged (retrained, identical joblib).
 > - `metrics_global.json` adds `bankable_bar_by_economy`, `economies` (ISO3 → name), `bar_policy`, `bankable_bar_source`.
 > - `service.py`: loads A-Global when both files exist, `validate_global_profile()`, `economies_list()`. `explain.py`: Findex phrases, `suggest_product_global()`, `explain_rows_global()`.
@@ -513,7 +513,7 @@ services:
 
 ✅ **Done when:** global metrics are in `metrics.json` and the Kenya comparison chart is in `docs/`.
 
-### Step 14 — Fairness and green matrix in the UI
+### Step 14 — Fairness and green matrix in the UI ✅ Done (PRs #10, #11, #14)
 - Page 2: add the B 2×2 as a Plotly scatter: x = green_score, y = finance_gap, median lines, quadrant labels, top-right shaded.
   - **Deployed:** one point per country (bubble size `n_firms`); stacked shares per quadrant from `share_*_firms`.
   - **Local / video only:** firm points from `es_firms.parquet`.
@@ -584,7 +584,7 @@ services:
 
 ✅ **Done when:** the banner is visible, and the API response carries `data_source: "synthetic_sample"`.
 
-### Step 17 — LLM explanation layer (optional) ✅ Done 2026-11-29 (branch `step17/llm-layer`)
+### Step 17 — LLM explanation layer (optional) ✅ Done (PR #18), on in the demo since 2026-11-30
 
 > **Done:** `src/greenlend/llm.py`, called from `service.explain()` (not `explain.py`, so the local per-person list never calls an API).
 > - **Claude** through the official `anthropic` SDK (pinned `anthropic==2.14.0`). Model `claude-opus-5-5` at effort `low` (short rewrite), with server-side refusal fallback (`fallbacks: "default"`).
@@ -595,7 +595,7 @@ services:
 > - `/health` has a new `llm` block: `enabled`, `model`, `timeout_s`, and counters (`used`, `timeout`, `rejected:*`, …).
 > - Config: `LLM_ENABLED` (default off), `LLM_MODEL`, `LLM_TIMEOUT`, and `ANTHROPIC_API_KEY` (or `LLM_API_KEY`) as a Render secret. `render.yaml` lists them, with the key as `sync: false`.
 > - Tests: `tests/test_llm.py`, offline with a fake client (success, disabled, timeout, API error, refusal, guardrail, cache, contract unchanged).
-> - **Still to do:** Ramsey shows an "AI-written" tag when `source == "llm"`. Hà sets the key on Render and switches `LLM_ENABLED` on after the ⛳ milestone.
+> - **Live:** the score card shows "AI-written" or "Template". On Render the key is a secret and `LLM_ENABLED=true`: `/health → llm.enabled true, prebuilt 15` (15 rewrites read by a person, 3 redone; `make llm-cache`).
 1. In `explain.py`, after the template text: if `LLM_ENABLED`, send the template plus the SHAP list with an instruction like "Rewrite in two plain sentences for a loan officer. Don't add facts."
 2. Hard timeout of 3 s and catch every exception → return the template with `source: "template"`.
 3. The UI shows a small "AI-written" or "Template" tag.
@@ -607,7 +607,7 @@ services:
 
 ## Phase 4 · Ship
 
-### Step 18 — README + MODEL_CARD
+### Step 18 — README + MODEL_CARD ✅ Done (README, MODEL_CARD.md, docs/LIMITS.md)
 **README:**
 - one-paragraph pitch
 - demo links (UI and API `/docs`)
@@ -617,7 +617,7 @@ services:
 - headline metrics
 - team
 
-**MODEL_CARD.md** (limits section: reuse [docs/LIMITS.md](docs/LIMITS.md) and fill in its `[after Step N]` numbers):
+**MODEL_CARD.md** (limits section: reuse [docs/LIMITS.md](docs/LIMITS.md)):
 - intended use: decision support only, a human decides
 - data: Zindi 2016–18, 4 countries; Findex 2024; ES source
 - metrics: PR-AUC, ROC-AUC and recall@10% against the 14.1% base rate (CV + hold-out)

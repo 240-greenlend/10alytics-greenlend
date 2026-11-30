@@ -95,6 +95,24 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 
 ---
 
+### A7. One job per person, but real livelihoods are mixed
+- **Say:** "The survey records one job type per person. Real people often combine farming, trading, casual work and money from family, so the model sees only part of their income."
+- **Evidence:**
+  - Zindi's `job_type` is a single answer: *"Type of job interviewee has"*, one of 10 categories. There is no field for a second income source, for amounts or for how regular the income is.
+  - The catch-all categories are large where a single answer fits worst: Uganda has 27% "Other Income" and 12% "No Income"; Tanzania and Uganda have 52–57% "Self employed" and no "Farming" code (A3).
+  - A-Global (Findex) is even coarser: only in / out of the workforce, plus a household income quintile.
+- **Effect:**
+  - The score and the reasons use one income label. Someone who farms *and* runs a stall is scored as one or the other.
+  - The product rule picks the first product from that one label (job before phone), so a mixed earner may get a product that fits only half their life.
+- **What we did:**
+  - The product is a **suggestion**: Amina can **Edit** it before accepting, and the edit is logged.
+  - The Score page says so under the buttons: *"Product is based on the main job; use Edit if the person has other income."*
+  - Explanations say "signals", never "because", so a single label is not presented as the whole story.
+- **What would fix it:** data on several income sources, or on cash flow (e.g. mobile-money transactions, with consent). This is the "add mobile-money usage data" next step.
+- **If asked "Don't people have more than one income?":** "Yes, and the survey asks for only one. We treat the job label as a strong signal, not a full picture, and the officer can change the product. Cash-flow data from mobile money is the next step."
+
+---
+
 ## B. Model limits
 
 ### B1. Adoption, not creditworthiness
@@ -325,6 +343,15 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
   - The demo was deployed from Ramsey's fork while the repo was private. The repo is now public under the `240-greenlend` organization, with Ramsey as admin, so Render and Streamlit Cloud can deploy from it directly.
 - **If asked "Can anyone see Amina's decisions?":** "In this demo, yes: sign-in is just a name, so the judges can try it without an account. The log only holds subject ids and decisions, never profiles. Production would put the bank's login (SSO) in front, with one store per bank."
 - **Scale path:** add auth (bank SSO), a Postgres decision store and scheduled retraining when new Findex or Enterprise Surveys rounds arrive.
+
+### E4. No customer names, by design
+- **Say:** "GreenLend never stores a customer's name. A decision is saved against a reference, and the bank's own system knows who that is."
+- **What is stored:** for a sample customer, its id (`preset-wanjiru`); for a custom profile, `custom-<reference>`, where the reference is typed by the officer or generated (e.g. `KE-482913`). Names typed in that field are rejected (a reference needs at least one digit). The profile and the score are not stored with the decision; the explanation text is stored only if Amina edits it.
+- **Why:** data minimisation. The app is shared by anyone with the link, the decision log is public in the demo (E3), and the model never needs a name. If the log leaked, it would hold references, not people.
+- **Effect for Amina:** the history shows "custom-KE-482913, accept", not "Jane, accept". To know who that was, she needs her own records. The reference is shown on the result, and after a decision on a custom profile the app says *"Saved as KE-482913. GreenLend stores references, not names."*
+- **Limit:** a reference blocks names, not every identifier: an officer could still type a national ID or phone number (C3). The edited explanation is free text, so a name could be typed there too; production would screen it or drop it from the log.
+- **Production:** the reference would be the bank's customer ID from its CRM, so the officer sees the name in the bank's system, and GreenLend still stores none.
+- **If asked "Why can't I see the customer's name?":** "On purpose. The app doesn't need it to score or explain, and not storing it means a leak exposes no one. In a bank, the reference links back to the customer record."
 
 ---
 
