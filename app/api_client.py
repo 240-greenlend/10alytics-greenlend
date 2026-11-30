@@ -47,6 +47,7 @@ ROUTES: dict[str, tuple[str, str]] = {
     "cohorts": ("GET", "/cohorts"),
     "presets": ("GET", "/presets"),
     "decisions": ("POST", "/decisions"),
+    "decision_history": ("GET", "/decisions"),
 }
 
 
@@ -239,6 +240,27 @@ def save_decision(decision: dict[str, Any]) -> str:
         except (requests.RequestException, ValueError) as exc:
             s.mark_down(type(exc).__name__)
     return "session"
+
+
+def decision_history(officer: str, limit: int = 200) -> list[dict[str, Any]] | None:
+    """This officer's saved decisions, oldest first, in the session-list shape.
+    None when the API can't be asked (no API_URL, asleep, or an older API without the
+    route); the decision store lives only on the API, so there is no local fallback."""
+    s = status()
+    if not (s and s.is_up()):
+        return None
+    try:
+        rows = _http(s.url, "decision_history", {"officer": officer, "limit": limit})
+    except InputError:
+        return None
+    except requests.HTTPError:
+        return None  # e.g. 404 from an API deployed before this route existed
+    except (requests.RequestException, ValueError) as exc:
+        s.mark_down(type(exc).__name__)
+        return None
+    keep = ("subject_id", "decision", "edited_text", "officer", "model_version")
+    return [{"time": r["saved_at"].replace("T", " ")[:19], **{k: r.get(k) for k in keep}}
+            for r in reversed(rows)]
 
 
 def artifact_dir() -> Path:

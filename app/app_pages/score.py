@@ -1,5 +1,7 @@
 """Score a profile: pick or enter a person, see score + reasons, then Accept / Edit / Reject."""
 
+import re
+
 import pandas as pd
 import streamlit as st
 
@@ -40,7 +42,19 @@ def apply_preset() -> None:
         return
     for field, value in presets[pick]["profile"].items():
         st.session_state[k(field)] = value
+    st.session_state["form_ref"] = ""
     st.session_state.pop("result", None)
+
+
+# A customer reference such as KE-0042: letters, digits and dashes, with at least one
+# digit, so a name can't be typed by mistake. Saved as subject_id "custom-<ref>".
+REF_PATTERN = re.compile(r"^(?=.*\d)[A-Za-z0-9][A-Za-z0-9-]{0,39}$")
+
+
+def subject_id(p: dict, pick: str | None, ref: str) -> str:
+    if pick and presets[pick]["profile"] == p:
+        return pick
+    return f"custom-{ref}" if ref else "custom"
 
 
 def profile() -> dict:
@@ -77,6 +91,10 @@ with st.form("profile", border=True):
     b.number_input(LABELS["age_of_respondent"], lo, hi, step=1, key=k("age_of_respondent"))
     lo, hi = schemas.HOUSEHOLD_RANGE
     c.number_input(LABELS["household_size"], lo, hi, step=1, key=k("household_size"))
+    st.text_input("Customer reference (optional)", key="form_ref", max_chars=40,
+                  placeholder="e.g. KE-0042",
+                  help="Your own ID for this person, so you can find the decision later. "
+                       "Letters, digits and dashes, with at least one digit. Never a name.")
     submitted = st.form_submit_button("Score this person", type="primary",
                                       icon=":material/query_stats:", key="score_btn")
 
@@ -85,15 +103,20 @@ if st.session_state.pop("auto_score", False):  # sent here by Quick score on Hom
 
 if submitted:
     p = profile()
-    pick = st.session_state.get("preset_pick")
-    st.session_state["subject_id"] = pick if pick and presets[pick]["profile"] == p else "custom"
+    ref = st.session_state.get("form_ref", "").strip()
     st.session_state["editing"] = False
-    try:
-        st.session_state["result"] = api_client.call("explain", **p)[0]
-        st.session_state["result_country"] = p["country"]
-    except api_client.InputError as exc:
+    if ref and not REF_PATTERN.match(ref):
         st.session_state.pop("result", None)
-        st.error(f"Please check the form: {exc}", icon=":material/error:")
+        st.error("Customer reference: use letters, digits and dashes, with at least one "
+                 "digit (e.g. KE-0042). Never a name.", icon=":material/error:")
+    else:
+        st.session_state["subject_id"] = subject_id(p, st.session_state.get("preset_pick"), ref)
+        try:
+            st.session_state["result"] = api_client.call("explain", **p)[0]
+            st.session_state["result_country"] = p["country"]
+        except api_client.InputError as exc:
+            st.session_state.pop("result", None)
+            st.error(f"Please check the form: {exc}", icon=":material/error:")
 
 
 # --- Result and decision --------------------------------------------------------

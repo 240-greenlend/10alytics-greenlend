@@ -28,14 +28,16 @@ def _sign_in() -> None:
     name = st.session_state.get("sign_in_name", "").strip()
     if name:
         st.session_state["officer"] = name
+        st.query_params["officer"] = name
 
 
 SIGN_OUT = ":material/logout: Sign out"
 
 
 def sign_out() -> None:
-    for key in ("officer", "sign_in_name", "decisions", "result"):
+    for key in ("officer", "sign_in_name", "decisions", "result", "history_loaded"):
         st.session_state.pop(key, None)
+    st.query_params.pop("officer", None)
 
 
 def _account_action() -> None:
@@ -44,8 +46,15 @@ def _account_action() -> None:
 
 
 def sign_in_gate() -> None:
-    """Ask for the officer's name once per session; decisions are saved under it."""
+    """Ask for the officer's name; decisions are saved under it. The name is kept in
+    the URL (?officer=), so a refresh keeps you signed in, and your saved decisions
+    are loaded back from the API once per session."""
+    from_url = str(st.query_params.get("officer", "")).strip()[:120]
+    if not officer() and from_url:
+        st.session_state["officer"] = from_url
     if officer():
+        st.query_params["officer"] = officer()  # page links drop query params; put it back
+        _load_history()
         return
     with st.container(horizontal_alignment="center"):
         with st.container(border=True, width=420):
@@ -57,6 +66,19 @@ def sign_in_gate() -> None:
                 st.form_submit_button("Continue", type="primary", icon=":material/login:",
                                       width="stretch", on_click=_sign_in, key="sign_in_btn")
     st.stop()
+
+
+def _load_history() -> None:
+    """Fill this session's decision list from the API once. Retried on later reruns
+    while the API is asleep; decisions made meanwhile are kept and not duplicated."""
+    if st.session_state.get("history_loaded"):
+        return
+    saved = api_client.decision_history(officer())
+    if saved is None:
+        return
+    session = st.session_state.get("decisions", [])
+    st.session_state["decisions"] = saved + [d for d in session if d not in saved]
+    st.session_state["history_loaded"] = True
 
 
 def api_badge() -> None:
