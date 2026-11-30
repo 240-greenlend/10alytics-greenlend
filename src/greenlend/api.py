@@ -114,6 +114,18 @@ class DecisionOut(BaseModel):
     saved_at: str
 
 
+class DecisionRow(BaseModel):
+    """One saved decision, as returned by GET /decisions. No profile data exists to return."""
+
+    id: int
+    subject_id: str
+    decision: str
+    edited_text: str | None
+    officer: str | None
+    model_version: str
+    saved_at: str
+
+
 # --- SQLite for /decisions ------------------------------------------------------
 
 def _db_path() -> Path:
@@ -235,3 +247,23 @@ def decisions(body: DecisionIn) -> DecisionOut:
     except sqlite3.Error as exc:
         raise HTTPException(status_code=503, detail="decision store unavailable") from exc
     return DecisionOut(id=row_id, saved_at=saved_at)
+
+
+@app.get("/decisions", response_model=list[DecisionRow])
+def decision_history(
+    officer: str = Query(min_length=1, max_length=120),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> list[DecisionRow]:
+    """One officer's decisions, newest first. Public in this demo: anyone who knows a
+    name can list that officer's subject ids and calls (see docs/LIMITS.md)."""
+    try:
+        with closing(sqlite3.connect(_db_path())) as con:
+            con.row_factory = sqlite3.Row
+            rows = con.execute(
+                "SELECT id, subject_id, decision, edited_text, officer, model_version, saved_at "
+                "FROM decisions WHERE officer = ? ORDER BY id DESC LIMIT ?",
+                (officer, limit),
+            ).fetchall()
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=503, detail="decision store unavailable") from exc
+    return [DecisionRow(**dict(r)) for r in rows]

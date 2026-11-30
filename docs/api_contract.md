@@ -228,6 +228,13 @@ in:  {subject_id: "preset-wanjiru" | "<cohort_id>", decision: "accept"|"edit"|"r
 out: {id: int, saved_at: ISO-8601 UTC}
 ```
 Append to `artifacts/decisions.sqlite` (gitignored). Never store a profile or any per-person data, only the subject id.
+Custom profiles use `subject_id: "custom"` or `"custom-<reference>"` (e.g. `custom-KE-0042`, a customer reference, never a name).
+
+### 4.7 `GET /decisions?officer=<name>&limit=50` (API only)
+```
+out: [{id, subject_id, decision, edited_text, officer, model_version, saved_at}]   newest first, limit 1-500
+```
+The UI loads this at sign-in so history survives a refresh. **Public in this demo:** anyone with the URL can list an officer's subject ids and decisions (never profiles). See LIMITS.
 
 ---
 
