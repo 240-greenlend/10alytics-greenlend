@@ -1,6 +1,10 @@
 # DRAFT: README / SUBMISSION / LIMITS updates after Steps 13 (item 5) and 17 are merged
 
 > Working note, not for judges. Delete this file once the changes are applied.
+>
+> **Status 30/11 10:00 UTC (PR #18):**
+> - **Done:** §0 merges; A1–A4; B1–B3; B5 (README); B6; C test count (296).
+> - **Left:** B4 (flip "off in the demo" after Ramsey's Render check), the api_contract `/health` example, and the video and slides links.
 > Written 2026-11-30 against `docs/readme`. Branches: `step13/global-score` (local commit `689c117`, not pushed) and `step17/llm-layer` (`0449e74`).
 
 ## 0. Merge order and expected conflicts

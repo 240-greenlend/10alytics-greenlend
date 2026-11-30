@@ -5,13 +5,12 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 
 **Deadline moved: submission is due 30/11 23:00 UTC+1 = 22:00 UTC (01/12 07:00 Japan time).** The old 10:59 UTC deadline and 04:00 UTC code freeze no longer apply; the new plan is below.
 
-**Status as of 30/11 09:40 UTC:** ✅ done · 🟡 in progress · ☐ not started · ❌ cancelled.
+**Status as of 30/11 10:00 UTC:** ✅ done · 🟡 in progress · ☐ not started · ❌ cancelled.
 - **On `main`:** Steps 5–10, 11a, 12, 13 (all 5 items), 14, 15 (PRs #1, #3–#7, #9–#16). 268 tests pass, `make verify` OK.
+- **PR #18 (`step17/llm-layer`), ready to merge:** Step 17 + 15 reviewed LLM rewrites + `docs/SUBMISSION.md` + filled MANUAL_TEST / TRAINING / LIMITS + this TASKS. 296 tests pass, `make verify` OK.
+- **PR #17 (Ramsey):** `GET /decisions?officer=`, open.
 - **Live API:** https://greenlend-api.onrender.com/health is `ok`, but it **still runs the old build**: `model_versions` has `africa` only and `/economies` is 404. It needs a redeploy from `main`.
 - **Live UI:** https://10alytics-greenlend-1.streamlit.app is **public** (checked 30/11: it loads without a Streamlit account).
-- **Not on `main` yet:**
-  - Step 17 (`step17/llm-layer`, no PR);
-  - `docs/SUBMISSION.md` and the review fixes (commit `24eb6f9` on `docs/readme`; PR #12 was merged before it arrived).
 
 | ✓ | Step | Task | Owner | Due (UTC) | Japan time (Hà) | Notes |
 |---|---|---|---|---|---|---|
@@ -27,9 +26,10 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ✅ | 15 | Country Lens: data, clustering, page in the app | Refilwe + Ramsey | 29/11 16:00 | 30/11 01:00 | PR #10 (code) + PR #15 (`app_pages/country_lens.py`, in the nav). k = 4, where next = Tanzania, Rwanda placed from 2017 data |
 | ✅ | 14 | Green matrix + fairness table in the UI | Refilwe + Ramsey | 29/11 20:00 | 30/11 05:00 | PR #10 (component) + PR #11 (fairness table) + PR #14 (green matrix on Portfolio) |
 | ✅ | 18 | README (draft) + LIMITS refresh | Hà | 29/11 22:00 | 30/11 07:00 | PR #12 merged. MODEL_CARD not written yet |
-| ☐ | — | Open a PR for `docs/readme` commit `24eb6f9` (SUBMISSION.md, review fixes, post-merge draft) | Hà | 30/11 11:00 | 30/11 20:00 | Conflicts in `README.md` with PR #16's README lines: keep both |
+| ✅ | — | `docs/SUBMISSION.md` + review fixes (commit `24eb6f9`) | Hà | 30/11 11:00 | 30/11 20:00 | Cherry-picked into PR #18 (README conflict resolved: both bullets kept) |
+| ✅ | — | MANUAL_TEST (Steps 10–17), TRAINING (A-Global, other jobs), LIMITS fixes | Hà | 30/11 11:00 | 30/11 20:00 | In PR #18, separate commit |
 | ☐ | 10 | **UI fixes:** sign-in survives a refresh (`st.query_params`); optional customer reference for custom profiles (`custom-KE-0042`, `^[A-Za-z0-9-]{1,20}$`, no names) | Ramsey | 30/11 12:30 | 30/11 21:30 | No API change. Optional and last: `GET /decisions?officer=` to reload history (Render disk is temporary; add a LIMITS line) |
-| 🟡 | 17 | LLM layer: PR, merge, key on Render | Hà | 30/11 12:30 | 30/11 21:30 | `step17/llm-layer` is up to date with main: conflicts resolved, so the rewrite applies to both models. README §5–§6 updated. Left: merge the PR; top up Anthropic credit, run `make llm-cache`, review and `--approve`; set the key and `LLM_ENABLED=true` on Render. **If not done by 12:30, ship with the template** (`LLM_ENABLED=false`) |
+| 🟡 | 17 | LLM layer: merge, then key on Render | Hà → Ramsey | 30/11 12:30 | 30/11 21:30 | Code + **15 reviewed rewrites** (`artifacts/llm/rewrites.json`; 3 regenerated, 1 trimmed by hand) in **PR #18**. Left: Hà merges PR #18 → Ramsey sets `ANTHROPIC_API_KEY` (secret; Hà shares the key privately, never in chat or git) and `LLM_ENABLED=true` on Render → checks `/health → llm.enabled true, prebuilt 15`. **If not done by 12:30, keep `LLM_ENABLED=false`** (the template is the default) |
 | ❄️ | — | **Code freeze**: bug fixes only after this point | Everyone | **30/11 13:00** | 30/11 22:00 | |
 | 🟡 | 11b | Redeploy API + UI from `main`; phone test over mobile data | Ramsey | 30/11 15:00 | 01/12 00:00 | ⛳ Must-have: the UI is public; left are the redeploy and the phone test. Check `/health` shows `model_versions.global` (and `llm` if Step 17 is in); `/economies` returns 140 rows |
 | ☐ | 19 | Slides + 2–3 minute video recorded on the deployed app | Ramsey | 30/11 18:00 | 01/12 03:00 | **No redeploy after recording.** Numbers only from the artifacts |
@@ -40,7 +40,8 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 ## Hand-offs to watch
 
 - **Ramsey, now:** the two UI fixes by 12:30, then the redeploy and the phone test. (The app is public ✅.)
-- **Hà, now:** PR for `docs/readme` (`24eb6f9`); Step 17 PR by 12:30 or drop it from the demo.
+- **Hà, now:** merge PR #18; share the Anthropic key with Ramsey privately (password manager or Render dashboard invite, not chat).
+- **Ramsey, after PR #18:** Render env `ANTHROPIC_API_KEY` (secret) + `LLM_ENABLED=true`, redeploy, check `/health → llm`. Then tell Hà, who flips "off in the demo" to "on" in README §2 and SUBMISSION §2 (`docs/drafts/POST_MERGE_UPDATES.md` B4).
 - **Everyone at 13:00:** code freeze. From then on: deploy, video, docs, submission.
 - **After the video is recorded:** no redeploys. A redeploy wipes `decisions.sqlite` on Render.
 - **Japan time:** Hà's slots from 15:00 UTC are at night (00:00–06:00 JST). If needed, Refilwe takes the final docs check and Ramsey submits.
@@ -62,9 +63,12 @@ Key facts:
 - [x] **Step 13 item 5, merged (PR #16):** `/score` and `/explain` with `model: "global"` + Findex fields, bar per economy, `GET /economies`, contract v1.1 (§3.1, additive only). Updated with main on 30/11 (after PRs #12–#15): 268 tests pass, `make verify` OK. README §3 and §7 now mention `model: "global"` and `/economies`.
   - [x] Merged; Model A Africa requests are unchanged, so no UI change is needed.
   - [ ] After the Render redeploy: `/health` shows `model_versions.global`, and `/economies` returns 140 rows (at 09:40 UTC still the old build).
-- [ ] PR for `docs/readme` commit `24eb6f9` (SUBMISSION.md, review fixes, post-merge draft).
 - [x] Step 17: merge main into `step17/llm-layer` and resolve the conflicts (service, Makefile, README, TASKS); README §5–§6.
-- [ ] Step 17: open the PR and merge it; top up Anthropic credit, run `make llm-cache`, review and `--approve`; set the key and `LLM_ENABLED=true` on Render. If this isn't done by 12:30 UTC, keep `LLM_ENABLED=false`.
+- [x] Step 17: `make llm-cache` → 15 rewrites, each reviewed (3 regenerated, 1 trimmed), committed. PR #18.
+- [x] `docs/SUBMISSION.md` into PR #18; SUBMISSION §6–§7 mention `model: "global"` and `/economies`; 296 tests.
+- [x] MANUAL_TEST, TRAINING, LIMITS filled (PR #18).
+- [ ] Merge PR #18; share the key with Ramsey privately.
+- [ ] After Ramsey's Render check: flip "off in the demo" in README §2 and SUBMISSION §2; then delete `docs/drafts/POST_MERGE_UPDATES.md`.
 
 ### #TODO Refilwe
 - [ ] MODEL_CARD.md (Step 18) by 20:00 UTC: data, model, metrics, fairness table, limits. Copy numbers from README §3 and LIMITS, don't recompute.
@@ -77,6 +81,8 @@ Key facts:
 - [ ] Test on a phone over mobile data (⛳). Both URLs are already in the README.
 - [ ] By 12:30 UTC: sign-in survives a refresh (`st.query_params`); optional customer reference for custom profiles, sent as `subject_id = "custom-KE-0042"` (pattern `^[A-Za-z0-9-]{1,20}$`, help text "Not the customer's name"), shown in the decision history; tests for valid, invalid and empty.
 - [ ] Optional, only if everything above is done by 12:30: `GET /decisions?officer=&limit=` to reload history at sign-in, with tests and a contract update.
+- [ ] After PR #18 is merged: on Render set `ANTHROPIC_API_KEY` as a **secret** and `LLM_ENABLED=true` (the other LLM vars are in `render.yaml`). Check `/health → llm.enabled true` and `llm.prebuilt 15`, then pick Wanjiru in the app: the text is labelled "AI-written". If anything looks wrong, set `LLM_ENABLED=false`: the template comes back with no redeploy of code.
+- [ ] PR #17 (`GET /decisions?officer=`): rebase on main after PR #18, and add a LIMITS E3 line (the history is public by officer name and is wiped by a redeploy).
 - [ ] Redeploy Render and Streamlit Cloud from `main` after the freeze, before recording.
 - [ ] Drop any "Synthetic sample" banner or B-3 work. Step 16 is cancelled.
 - [ ] Slides and video: use Y% from `green_matrix_country.parquet` / `green_checks.json` only, never from the per-firm local view.

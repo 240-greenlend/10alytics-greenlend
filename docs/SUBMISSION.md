@@ -91,15 +91,16 @@ The data is validated with Pandera schemas. Missing, "don't know" and refused an
   - In 2016–18, a mobile phone was the strongest signal of having a bank account.
   - In 2024, about 90% of Kenyan adults have an account (Findex counts mobile money), and work, education and income decide who is still left out.
   - The targets differ, so this is a comparison of drivers, not of rates.
+- It is served by the same API (`"model": "global"`, plus `GET /economies` for 140 economies), with a bar per economy computed the same way as for Africa.
 
 ### 7. Product and engineering
 - **Train offline, serve online:**
   - Training writes versioned artifacts with a manifest of sha256 hashes and library versions.
   - `make verify` reproduces them exactly (after downloading the source data).
 - **One service, two doors:**
-  - A FastAPI on Render serves `/score`, `/explain`, `/cohorts`, `/presets`, `/decisions` and `/health`.
+  - A FastAPI on Render serves `/score`, `/explain` (Africa or `"model": "global"`), `/economies`, `/cohorts`, `/presets`, `/decisions` and `/health`.
   - A Streamlit app runs on phones. If the API is asleep, it falls back to the same service in-process.
-- **Tests:** 235 automated tests cover the API contract, data policy, artifact hashes, fairness and the UI.
+- **Tests:** 296 automated tests cover the API contract, data policy, artifact hashes, fairness and the UI.
 
 ### 8. Limits we state openly
 - The model predicts **adoption, not creditworthiness**.
