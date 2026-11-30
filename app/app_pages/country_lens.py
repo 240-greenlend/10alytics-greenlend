@@ -18,7 +18,7 @@ from components.green_matrix import render_green_matrix
 
 ART = Path(__file__).resolve().parents[2] / "artifacts"
 
-st.set_page_config(page_title="Country Lens · GreenLend", page_icon="🌍", layout="wide")
+# Page config and title come from app/Home.py (st.navigation).
 
 
 @st.cache_data
@@ -34,7 +34,6 @@ except FileNotFoundError:
     st.error("Country Lens data is missing. Run `python -m greenlend.countries` (and `make green` first).")
     st.stop()
 
-st.title("🌍 Country Lens")
 st.caption("Which markets look ready for green lending, and how do people there reach financial services?")
 
 where_next = clusters.loc[clusters["where_next"].fillna(False), "country"].tolist()

@@ -103,7 +103,13 @@ def test_no_persona_in_the_ui():
 def test_single_nav_has_one_link_per_page():
     at = run()
     nav = at.get_by_key("app_nav")
-    assert len(nav.children) == 3
+    assert len(nav.children) == 4  # Home, Score, Portfolio, Country lens
+
+
+def test_country_lens_is_in_the_nav_and_renders():
+    at = run("app_pages/country_lens.py")
+    assert not at.exception
+    assert at.title[0].value == "Country lens"
 
 
 # --- score page -------------------------------------------------------------------
