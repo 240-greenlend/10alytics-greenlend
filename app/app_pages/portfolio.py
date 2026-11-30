@@ -5,7 +5,7 @@ import streamlit as st
 
 import api_client
 import ui
-from components.green_matrix import render_fairness_table
+from components.green_matrix import render_fairness_table, render_green_matrix
 from greenlend import schemas
 
 st.caption("Groups of unbanked people who look ready for a first product. "
@@ -86,6 +86,13 @@ if fair.open:
         # One fairness table for the whole app (Refilwe's, Step 14), so the UI and
         # the slides always show the same numbers and labels.
         render_fairness_table(api_client.artifact_dir())
+
+# Green lending by country (Step 14): firms short of credit x green practice.
+green = st.expander("Green lending by country", icon=":material/eco:", on_change="rerun",
+                    key="green_matrix")
+if green.open:
+    with green:
+        render_green_matrix(api_client.artifact_dir(), key="portfolio_green")
 
 # Per-person list: only on a laptop that ran `make train`. The file is gitignored and
 # never deployed (PLAN §3.3), so the public app shows groups only.
