@@ -1,6 +1,6 @@
 # API contract: `greenlend.service` ↔ FastAPI ↔ Streamlit
 
-**Owner:** Hà (service) · **Consumers:** Ramsey (API Step 9, UI Step 10) · **Status:** v1, 2026-11-28
+**Owner:** Hà (service) · **Consumers:** Ramsey (API Step 9, UI Step 10) · **Status:** v1.1, 2026-11-30 (adds `model="global"`, §3.1, and `GET /economies`; nothing in v1 changed)
 
 This file is the agreement between the model side and the API/UI side. Build against it now: `service.py` already returns these shapes. Since Step 7 nothing is stubbed (`health()["stubs"] == []`). If a method is ever stubbed again, only the **values** change, never the keys.
 
@@ -20,7 +20,8 @@ This file is the agreement between the model side and the API/UI side. Build aga
 | `presets()` | ✅ **Real**: 5 hand-made profiles in [`presets.py`](../src/greenlend/presets.py) | (done) |
 | `health()` | ✅ **Real**; `stubs` lists what is still stubbed | (done) |
 | `/decisions` | Lives in the **API only** (SQLite). In local mode the UI keeps decisions in `st.session_state` + CSV download | Step 9 (Ramsey) |
-| `model="global"` | ❌ Not available, raises `UnknownModelError` | Step 13, only if the ⛳ milestone is met on time |
+| `model="global"` | ✅ **Real**: A-Global on Findex 2025 (140 economies), its own input fields (§3.1), bar per economy. Loaded only if `model_a_global.joblib` and a `metrics_global.json` with `bankable_bar_by_economy` exist; otherwise `UnknownModelError` as before | (done, Step 13 item 5) |
+| `economies()` | ✅ **Real**: `GET /economies`, the economies `model="global"` accepts | (done, Step 13 item 5) |
 
 The UI can read `health()["stubs"]` to show a small "preview data" badge while stubs remain.
 
@@ -62,7 +63,7 @@ Every `score` / `explain` call takes one profile with **exactly these 9 fields**
 | `age_of_respondent` | int | 16–100 |
 | `household_size` | int | 1–30 |
 
-Optional, outside the profile: `model: "africa" | "global"` (default `"africa"`).
+Optional, outside the profile: `model: "africa" | "global"` (default `"africa"`). `"global"` takes **different fields**, see §3.1.
 
 Rules:
 - **Gender is not an input, and it is enforced in two layers:**
@@ -82,6 +83,36 @@ Example (preset "Wanjiru, 34, Nairobi trader"):
 ```
 
 ---
+
+### 3.1 `model: "global"` (A-Global, Findex 2025)
+
+Send `model: "global"` **with these 7 fields instead of the 9 above** (Findex has no job type, household role or household size). The API picks the input model from `model`: `"global"` → `GlobalProfileIn`, anything else → `ProfileIn`, so Model A Africa requests and their 422s are unchanged.
+
+| Field | Type | Allowed values |
+|---|---|---|
+| `economy` | str | ISO3 code, one of the 140 in `GET /economies` (e.g. `KEN`, `TZA`, `UGA`, `NGA`, `IND`). Rwanda is not in Findex 2025 |
+| `location_type` | str | Rural, Urban, Unknown |
+| `phone` | str | Yes, No, Unknown |
+| `education` | str | Primary or less, Secondary, Tertiary, Unknown |
+| `work` | str | In workforce, Out of workforce, Unknown |
+| `income` | str | Q1 (poorest), Q2, Q3, Q4, Q5 (richest), Unknown (household income quintile **within the economy**) |
+| `age` | int | 15–100 |
+
+`Unknown` = missing, don't know or refused in the survey. Lists: `schemas.GLOBAL_CATEGORIES`, `schemas.GLOBAL_AGE_RANGE`.
+
+```json
+{"model": "global", "economy": "KEN", "location_type": "Rural", "phone": "Yes",
+ "education": "Secondary", "work": "In workforce", "income": "Q2", "age": 34}
+```
+
+- Same output keys as §4.1 and §4.2. Differences: `model: "global"`, `model_version: "global-…"`, `data_source: "worldbank_findex_2025_microdata"`, `bankable_bar` is **this economy's** bar (weighted median out-of-fold score of account holders; Kenya 0.876 · Tanzania 0.459 · Uganda 0.657), and the text says "bankable bar for Kenya" (economy name).
+- Reasons come from `location_type, phone, education, work, income, age`; `economy` is context and never a reason.
+- Product rule (`explain.suggest_product_global`), same product names as §4.2.1: in the workforce → Micro-loan (+ "(via mobile money)" with a phone) · phone → Mobile-money wallet / savings · otherwise → Group savings (chama) onboarding. Findex can't tell formal jobs or farming apart, so no salary account or agri loan.
+- Gender is blocked in the same two layers (`extra="forbid"` → 422; `validate_global_profile()` strips it).
+- A Zindi profile with `model: "global"`, or Findex fields without it, is a **422**.
+- `/cohorts`, `/presets` and the Portfolio stay Model A Africa only.
+
+**`GET /economies`** → `[{"economy": "ALB", "name": "Albania", "bankable_bar": 0.4629}, …]`, 140 rows sorted by name, for a country selector. Empty list if A-Global is not loaded.
 
 ## 4. Outputs
 
@@ -174,7 +205,7 @@ Query names map to service arguments: `location` → `location_type`, `phone` �
 
 ### 4.5 `health()` → `GET /health`
 ```json
-{"status": "ok", "model_versions": {"africa": "africa-2026-11-28-9c21316"},
+{"status": "ok", "model_versions": {"africa": "africa-2026-11-28-9c21316", "global": "global-2026-11-30-1f93233"},
  "artifact_hash": "<sha256 over the hashes below>",
  "artifacts": {"model_a_africa.joblib": "<sha256>", "metrics.json": "<sha256>", "priority_cohorts.parquet": "<sha256>"},
  "bankable_bar": 0.7539,
@@ -184,7 +215,8 @@ Query names map to service arguments: `location` → `location_type`, `phone` �
  "environment_ok": true, "version_mismatches": {}}
 ```
 
-- `artifact_hash` covers **every file that changes an answer**: model, `metrics.json` (holds `bankable_bar`) and the cohort file. If any of them changes, the hash changes, so the UI can detect "data updated" even when the model is the same.
+- `model_versions["global"]` is present only when A-Global is loaded (§3.1). `artifacts` then also lists `model_a_global.joblib` and `metrics_global.json`. The `bankable_bar*` keys here stay Model A Africa's; A-Global's bars are in `GET /economies`.
+- `artifact_hash` covers **every file that changes an answer**: model, `metrics.json` (holds `bankable_bar`) and the cohort file (plus the A-Global files when loaded). If any of them changes, the hash changes, so the UI can detect "data updated" even when the model is the same.
 - `environment_ok` is false if the running scikit-learn or LightGBM differ from the versions the model was saved with (`manifest.json → environment`). Install the pinned `requirements.txt`. `version_mismatches` lists `{package: {saved_with, running}}`.
 - `bankable_bar` in `/health` is the overall median (reference). With `bar_policy: "per_country"` the segment uses `bankable_bar_by_country[country]`, which is also what `/score` returns as `bankable_bar`.
 - `bankable_bar_source` says where the bar came from (`oof_5fold` = median out-of-fold score of account holders). The bar and the deployed model come from the same training run; `metrics.json → bankable_bar_check` records that the deployed model flags about X% of the unbanked (reference run: 6.0% vs 7.0%, tolerance 3 pts).
@@ -205,7 +237,8 @@ Append to `artifacts/decisions.sqlite` (gitignored). Never store a profile or an
 |---|---|---|
 | (Pydantic, API only) | Unknown key, e.g. `gender_of_respondent` | **422** (gender is blocked at the API) |
 | `InvalidProfileError` (subclass of `ValueError`) | Missing field, unknown category, number out of range or not a whole number | **422** with the message (Pydantic normally catches these first) |
-| `UnknownModelError` (subclass of `ValueError`) | `model="global"` before Step 13 | **422** `{"detail": "model 'global' is not available..."}` |
+| `UnknownModelError` (subclass of `ValueError`) | `model="global"` when A-Global is not loaded (no `model_a_global.joblib`, or an old `metrics_global.json` without bars) | **422** `{"detail": "model 'global' is not available..."}` |
+| `InvalidProfileError` | `model="global"` with an unknown `economy` (e.g. `"XXX"`) or a Zindi profile (service call) | **422** with the message |
 | `FileNotFoundError` at `get_service()` | Artifacts missing | Startup fails. Run `make train` (Step 8 makes `make pipeline` rebuild everything). |
 
 In local mode, the UI should validate with the same `ProfileIn` before calling the service, then show `InvalidProfileError` messages as a form error.

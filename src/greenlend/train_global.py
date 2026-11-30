@@ -10,7 +10,9 @@ Same recipe as train_a.py (Model A Africa), adapted to a weighted survey:
 5. Kenya driver comparison: share of mean |SHAP| per shared concept, Kenya rows
    in Zindi (Model A Africa, 2016–18) vs Findex (A-Global, 2024) →
    docs/kenya_driver_comparison.png.
-6. artifacts/metrics_global.json (a separate file, so Model A Africa's
+6. Bankable bar per economy: weighted median out-of-fold score of account holders
+   (same operating point as Model A Africa), so the service can serve model="global".
+7. artifacts/metrics_global.json (a separate file, so Model A Africa's
    metrics.json and `make verify` are untouched) + manifest entry "global".
 
 Usage:
@@ -69,15 +71,44 @@ def _fit(pipe, X, y, w):
     return _fresh(pipe).fit(X, y, model__sample_weight=w)
 
 
-def cross_validate(pipe, X, y, w, strata, cfg: Config) -> dict:
+def cross_validate(pipe, X, y, w, strata, cfg: Config, oof_out: np.ndarray | None = None) -> dict:
+    """Weighted CV summary. If `oof_out` is given, it is filled with the out-of-fold scores."""
     cv = StratifiedKFold(n_splits=cfg.n_splits, shuffle=True, random_state=cfg.seed)
     folds = []
     for tr, va in cv.split(X, strata):
         m = _fit(pipe, X.iloc[tr], y[tr], w[tr])
-        folds.append(metrics(y[va], m.predict_proba(X.iloc[va])[:, 1], w[va], cfg.top_k))
+        s = m.predict_proba(X.iloc[va])[:, 1]
+        if oof_out is not None:
+            oof_out[va] = s
+        folds.append(metrics(y[va], s, w[va], cfg.top_k))
     keys = ["pr_auc", "roc_auc", f"recall_at_{int(cfg.top_k * 100)}"]
     return {k: {"mean": float(np.mean([f[k] for f in folds])), "std": float(np.std([f[k] for f in folds])),
                 "folds": [float(f[k]) for f in folds]} for k in keys}
+
+
+# --- bankable bar (same definition as Model A Africa, but survey-weighted) -------------
+
+def weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
+    """Weighted quantile: the smallest value whose cumulative weight reaches q of the total."""
+    order = np.argsort(values, kind="stable")
+    v, cw = values[order], np.cumsum(weights[order])
+    return float(v[min(len(v) - 1, int(np.searchsorted(cw, q * cw[-1])))])
+
+
+def compute_bars(oof: np.ndarray, y: np.ndarray, w: np.ndarray, economies: np.ndarray,
+                 q: float = 0.5) -> dict:
+    """Weighted median OOF score of account holders: overall and per economy.
+
+    Same operating point as Model A Africa (train_a.compute_bars), per economy instead of
+    per country, with the survey weight. Every economy has account holders in Findex 2025;
+    one without would use the overall bar (service.bar_for)."""
+    holders = y == 1
+    by_economy = {}
+    for e in sorted(set(economies)):
+        m = holders & (economies == e)
+        if m.any():
+            by_economy[str(e)] = round(weighted_quantile(oof[m], w[m], q), 4)
+    return {"global": round(weighted_quantile(oof[holders], w[holders], q), 4), "by_economy": by_economy}
 
 
 # --- Kenya driver comparison -----------------------------------------------------------
@@ -178,12 +209,17 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
         f"{np.average(y, weights=w):.1%} · train {len(idx_tr):,} / hold-out {len(idx_ho):,}")
 
     models = build_models(pos_weight, cfg, cat=schemas.GLOBAL_CAT_FEATURES, num=schemas.GLOBAL_NUM_FEATURES)
-    cv = {}
+    cv, oof = {}, {}
     for name, pipe in models.items():
-        cv[name] = cross_validate(pipe, X.iloc[idx_tr], y[idx_tr], w[idx_tr], strata.iloc[idx_tr], cfg)
+        oof[name] = np.full(len(idx_tr), np.nan)
+        cv[name] = cross_validate(pipe, X.iloc[idx_tr], y[idx_tr], w[idx_tr], strata.iloc[idx_tr], cfg,
+                                  oof_out=oof[name])
         log(f"CV {name:<7} PR-AUC {cv[name]['pr_auc']['mean']:.3f} ± {cv[name]['pr_auc']['std']:.3f} · "
             f"ROC-AUC {cv[name]['roc_auc']['mean']:.3f} · {k} {cv[name][k]['mean']:.3f} (weighted)")
     winner = max(cv, key=lambda n: cv[n]["pr_auc"]["mean"])
+    bars = compute_bars(oof[winner], y[idx_tr], w[idx_tr], df["economy"].to_numpy()[idx_tr])
+    log(f"Bankable bar (weighted median OOF score of account holders): overall {bars['global']:.4f} · "
+        + " · ".join(f"{e} {bars['by_economy'][e]:.4f}" for e in FOCUS_ECONOMIES if e in bars["by_economy"]))
 
     fitted = {n: _fit(p, X.iloc[idx_tr], y[idx_tr], w[idx_tr]) for n, p in models.items()}
     s_ho = {n: m.predict_proba(X.iloc[idx_ho])[:, 1] for n, m in fitted.items()}
@@ -236,7 +272,16 @@ def train(data_path: Path = DEFAULT_DATA, out_dir: Path = DEFAULT_OUT, cfg: Conf
         "kenya_driver_comparison": comparison,
         "kenya_chart": (str(chart.relative_to(ROOT)) if chart.is_relative_to(ROOT) else str(chart)) if chart else None,
         "final_model_fit_on": "all rows, weighted by wgt",
-        "not_served_yet": "model='global' in /score is a TODO (TASKS.md, Step 13 item 5)",
+        # Served by /score and /explain with model="global" (Step 13 item 5).
+        "bar_policy": "per_country",
+        "bankable_bar": bars["global"],
+        "bankable_bar_by_economy": bars["by_economy"],
+        "bankable_bar_definition": "weighted (wgt) median out-of-fold score of account holders "
+                                   f"(train {1 - cfg.test_size:.0%}, {cfg.n_splits}-fold CV of the winner), "
+                                   "per economy; 'bankable_bar' is the overall value.",
+        "bankable_bar_source": f"oof_{cfg.n_splits}fold_weighted",
+        "economies": {str(k): str(v) for k, v in
+                      df.drop_duplicates("economy").set_index("economy")["economy_name"].sort_index().items()},
     }
     (out_dir / METRICS_FILE).write_text(json.dumps(out, indent=2, allow_nan=False) + "\n")
 

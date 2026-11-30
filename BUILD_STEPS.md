@@ -469,7 +469,7 @@ services:
 
 ✅ **Done when:** Y% (per country) and the sensitivity results exist; `green_matrix_country.parquet` passes `check_table`; every row has `data_source`; no firm-level file is tracked by git.
 
-### Step 13 — A-Global on Findex 2025 🔀 🟡 Items 1–4 done 2026-11-29 · item 5 TODO
+### Step 13 — A-Global on Findex 2025 🔀 🟡 Items 1–4 merged 2026-11-29 · item 5 coded on `step13/global-score` (not merged)
 
 > **Done (branch `step13/A-Global-Findex`):**
 > - `etl_findex.py` (`make etl-findex`) reads **only** 13 raw columns, so no account-derived column can leak. Output: 144,090 rows, **140 economies**, nothing dropped (`data/processed/findex_clean.parquet`, local).
@@ -490,7 +490,12 @@ services:
 >   - Story: "Phones were the gateway; now that 90% of Kenyans are included, work, education and income decide who is still left out."
 > - Tests: `tests/test_etl_findex.py`, `tests/test_train_global.py`. The SHAP of the global model adds up to its log-odds.
 >
-> **TODO, item 5:** `model: "global"` in `/score` is **not done** (see TASKS.md). It needs a second `ProfileIn` with the Findex fields, `GreenLendService` loading `model_a_global.joblib`, a bar for the global model, and a contract update agreed with Ramsey.
+> **Item 5, coded on branch `step13/global-score` (waits for Ramsey before merging):**
+> - `train_global.py` now records a **bar per economy**: weighted median out-of-fold score of account holders (same operating point as Model A Africa). Kenya 0.876 · Tanzania 0.459 · Uganda 0.657 · overall 0.798. The model and every metric are unchanged (retrained, identical joblib).
+> - `metrics_global.json` adds `bankable_bar_by_economy`, `economies` (ISO3 → name), `bar_policy`, `bankable_bar_source`.
+> - `service.py`: loads A-Global when both files exist, `validate_global_profile()`, `economies_list()`. `explain.py`: Findex phrases, `suggest_product_global()`, `explain_rows_global()`.
+> - `api.py`: `GlobalProfileIn` (7 Findex fields, `extra="forbid"`), chosen when `model == "global"`; `GET /economies`. Model A Africa requests and their 422s are byte-for-byte as before.
+> - Contract v1.1 (`docs/api_contract.md` §3.1): additive only. Tests in `test_api.py`, `test_service.py`, `test_explain.py`, `test_train_global.py`.
 
 1. `etl_findex.py`:
    - read the microdata

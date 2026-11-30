@@ -98,9 +98,9 @@
       ]
     },
     "global": {
-      "model_version": "global-2026-11-29-2c5f790",
-      "trained_at": "2026-11-29T05:38:55+00:00",
-      "git_commit": "2c5f790",
+      "model_version": "global-2026-11-30-1f93233",
+      "trained_at": "2026-11-30T05:36:05+00:00",
+      "git_commit": "1f93233",
       "trained_on": [
         "dataset/findex_microdata_2025_labelled_update112425.csv"
       ],
@@ -134,8 +134,8 @@
       "bytes": 20976
     },
     "metrics_global.json": {
-      "sha256": "653608554a3999453864006277ba14ad1b01b02cb878f7aeb88d4042b2329fdb",
-      "bytes": 6305
+      "sha256": "fa1d3fa0b3b9c87e845701f606c6d1ebcf588297d61723d05f9a155b55c0b885",
+      "bytes": 12491
     },
     "model_a_africa.joblib": {
       "sha256": "e4847d1209b69e927aa6bed215370d416de7822c8985bc324f901e4fc7958bb1",
@@ -159,5 +159,5 @@
     "shap": "0.54.1",
     "joblib": "1.6.0"
   },
-  "finalized_at": "2026-11-29T05:38:55+00:00"
+  "finalized_at": "2026-11-30T05:36:05+00:00"
 }

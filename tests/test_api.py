@@ -76,10 +76,54 @@ def test_gender_is_blocked_with_422(client, key):
     assert client.post("/explain", json={**PROFILE, key: "Female"}).status_code == 422
 
 
-def test_global_model_is_422_until_step_13(client):
+# --- model="global" (Step 13 item 5) ---------------------------------------------
+
+GLOBAL_PROFILE = {"model": "global", "economy": "KEN", "location_type": "Rural", "phone": "Yes",
+                  "education": "Secondary", "work": "In workforce", "income": "Q2", "age": 34}
+
+
+def test_global_model_scores_findex_fields(client):
+    r = client.post("/score", json=GLOBAL_PROFILE)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["model"] == "global" and body["model_version"].startswith("global-")
+    assert body["data_source"] == "worldbank_findex_2025_microdata"
+    assert 0 <= body["inclusion_score"] <= 1 and 0 < body["bankable_bar"] < 1
+
+
+def test_global_explain_names_the_economy(client):
+    r = client.post("/explain", json=GLOBAL_PROFILE)
+    assert r.status_code == 200
+    assert "bankable bar for Kenya" in r.json()["text"]
+    assert all(x["feature"] != "economy" for x in r.json()["positives"] + r.json()["negatives"])
+
+
+def test_zindi_fields_with_global_model_are_422(client):
     r = client.post("/score", json={**PROFILE, "model": "global"})
     assert r.status_code == 422
-    assert "global" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("change", [{"economy": "XXX"}, {"economy": "ken"}, {"income": "rich"},
+                                    {"age": 14}, {"age": "34"}, {"gender": "Female"}, {"female": 1}])
+def test_global_bad_input_is_422(client, change):
+    assert client.post("/score", json={**GLOBAL_PROFILE, **change}).status_code == 422
+
+
+def test_findex_fields_without_model_global_are_422(client):
+    body = {k: v for k, v in GLOBAL_PROFILE.items() if k != "model"}
+    assert client.post("/score", json=body).status_code == 422
+
+
+def test_africa_422_loc_has_no_union_tag(client):
+    detail = client.post("/score", json={**PROFILE, "country": "Mars"}).json()["detail"]
+    assert detail[0]["loc"] == ["body", "country"]
+
+
+def test_economies_lists_the_trained_economies(client):
+    rows = client.get("/economies").json()
+    assert len(rows) == 140
+    assert {"economy": "KEN", "name": "Kenya"}.items() <= next(r for r in rows if r["economy"] == "KEN").items()
+    assert client.get("/health").json()["model_versions"]["global"].startswith("global-")
 
 
 def test_explain_shape(client):

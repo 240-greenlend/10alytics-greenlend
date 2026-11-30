@@ -115,7 +115,71 @@ def test_missing_field_raises(svc):
 
 def test_unknown_model_raises(svc):
     with pytest.raises(UnknownModelError):
+        svc.score(PROFILE, model="mars")
+
+
+def test_global_model_is_off_without_its_artifacts(svc, tmp_path):
+    for name in ["model_a_africa.joblib", "metrics.json"]:
+        shutil.copy(svc.artifact_dir / name, tmp_path / name)
+    s = GreenLendService(tmp_path)
+    assert "global" not in s.health()["model_versions"] and s.economies_list() == []
+    with pytest.raises(UnknownModelError):
+        s.score(GLOBAL_PROFILE, model="global")
+
+
+def test_global_model_is_off_with_old_metrics_without_bars(svc, tmp_path):
+    for name in ["model_a_africa.joblib", "metrics.json", "model_a_global.joblib"]:
+        shutil.copy(svc.artifact_dir / name, tmp_path / name)
+    m = json.loads((svc.artifact_dir / "metrics_global.json").read_text())
+    m.pop("bankable_bar_by_economy")
+    (tmp_path / "metrics_global.json").write_text(json.dumps(m))
+    assert "global" not in GreenLendService(tmp_path).models
+
+
+# --- model="global" (Step 13 item 5) ---------------------------------------------
+
+GLOBAL_PROFILE = {"economy": "KEN", "location_type": "Rural", "phone": "Yes", "education": "Secondary",
+                  "work": "In workforce", "income": "Q2", "age": 34}
+
+
+def test_global_score_shape_and_bar(svc):
+    r = svc.score(GLOBAL_PROFILE, model="global")
+    assert set(r) == SCORE_KEYS
+    assert r["model"] == "global" and r["data_source"] == "worldbank_findex_2025_microdata"
+    assert r["bankable_bar"] == round(svc.bankable_bar_by_economy["KEN"], 4)
+    assert r["segment"] == ("underserved_likely" if r["inclusion_score"] >= r["bankable_bar"] else "low")
+
+
+def test_global_explain_shape(svc):
+    r = svc.explain({**GLOBAL_PROFILE, "gender": "Female"}, model="global")  # gender stripped
+    assert set(r) == EXPLAIN_KEYS
+    for x in r["positives"] + r["negatives"]:
+        assert set(x) == REASON_KEYS and x["feature"] in schemas.GLOBAL_FEATURES and x["feature"] != "economy"
+    json.dumps(r)
+
+
+def test_global_bar_is_per_economy(svc):
+    tza = svc.score({**GLOBAL_PROFILE, "economy": "TZA"}, model="global")["bankable_bar"]
+    ken = svc.score(GLOBAL_PROFILE, model="global")["bankable_bar"]
+    assert tza != ken
+
+
+@pytest.mark.parametrize("bad", [{"economy": "XXX"}, {"economy": None}, {"phone": "Maybe"},
+                                 {"age": 14}, {"age": 30.5}, {"age": True}])
+def test_global_invalid_profile_raises(svc, bad):
+    with pytest.raises(InvalidProfileError):
+        svc.score({**GLOBAL_PROFILE, **bad}, model="global")
+
+
+def test_africa_profile_with_global_model_raises(svc):
+    with pytest.raises(InvalidProfileError):
         svc.score(PROFILE, model="global")
+
+
+def test_economies_list(svc):
+    rows = svc.economies_list()
+    assert len(rows) == 140 and rows == sorted(rows, key=lambda r: r["name"])
+    assert all(0 < r["bankable_bar"] < 1 for r in rows)
 
 
 def test_results_are_copies(svc):
