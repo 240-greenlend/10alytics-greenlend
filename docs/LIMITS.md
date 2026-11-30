@@ -6,7 +6,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
 - **what we did about it**
 - **a ready answer** if a judge pushes
 
-`[after Step N]` marks numbers we fill in once that step runs.
+Every number below comes from a committed artifact (`artifacts/metrics.json`, `metrics_global.json`, `green_checks.json`, `country_clusters.json`) and is reproduced by `make verify`. Last checked 2026-11-30.
 
 > **Why we show limits at all:** judges score Technical Implementation on honesty ("honest metrics, not accuracy"). Naming limits with evidence shows we checked the data and didn't just run a model.
 
@@ -19,7 +19,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
 3. **There is a real gender gap in the data.** Gender is not a model input, but we audit every output by gender, and a human makes every decision. A bar per country closed the country gap (29 → 3 pts) but not the gender or rural gaps; rural women are still recognised least well.
 4. **LightGBM beats the simple baseline consistently, but only slightly** (+0.017 PR-AUC; the 95% CI includes 0).
 5. **X% depends on the bar:** 7% of the unbanked at the median bar, between 1% (strict) and 26% (lenient).
-6. **The Green Score is a transparent proxy**, built from country-level survey data until firm-level data is approved.
+6. **The Green Score is a transparent proxy** built from only 3 survey items (CO₂ monitoring, energy management, electricity intensity) for 3,300 real firms in 5 African countries. It is not an environmental rating. Changing any weight by ±20% moves at most 1.9% of firms.
 
 **Scale path:** the same pipeline already runs on Global Findex 2025 (140 economies, 2024 data).
 
@@ -34,7 +34,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
   - Kenya 25.1%, Rwanda 11.5%, Tanzania 9.2%, Uganda 8.6%.
 - **What we did:**
   - Trained a second model on **Global Findex 2025** (144,090 respondents, 140 economies, 2024 data).
-  - Compared what drives the score in Kenya under both models `[after Step 13]`.
+  - Compared what drives the score in Kenya under both models (A6, `docs/kenya_driver_comparison.png`).
 - **If asked "Isn't 2018 data out of date?":** "Yes. Account ownership has risen since then, so we don't present the old rates as today's. We use this data to learn *which factors* drive inclusion, and we check those factors against 2024 Findex data. Note that Rwanda isn't in Findex 2025, so that cross-check covers Kenya, Tanzania and Uganda."
 
 ### A2. Tanzania's urban/rural label looks inverted
@@ -54,7 +54,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
   - We did **not** hand-fix the data; we can't confirm the swap from the source.
   - `country` stays a model feature, so the tree model learns country-specific patterns.
   - Explanations never cite "rural/urban" as a reason for Tanzanian profiles.
-  - Documented in MODEL_CARD.
+  - Documented here, in the README and in the model card.
 - **If asked "Why not just flip it?":** "Because that would be our guess, not the data. We kept the raw values, made the model robust to it, and stopped it from leaking into the explanations an officer reads."
 
 ### A3. Job categories differ by country
@@ -83,6 +83,8 @@ For the presenter and anyone answering judges' questions. Each limit has:
   - recall@10% is uninformative at that base rate;
   - Rwanda is not in Findex 2025;
   - the phone and urbanicity codes were confirmed from the data, because the file has no labels.
+- **Serving:** A-Global can be called through the same API (`/score` with `model: "global"`, contract §3.1). It has its own bar per economy (weighted median out-of-fold score of account holders: Kenya 0.876 · Tanzania 0.459 · Uganda 0.657). The app's screens still use Model A Africa only; A-Global is the scale path, not the demo.
+- **Products:** Findex has only "in / out of the workforce", not a job type, so A-Global can't suggest a salary account or an agri loan. It suggests a micro-loan, a mobile-money wallet or group savings.
 - **Kenya comparison** (`docs/kenya_driver_comparison.png`): in 2016–18 the phone was the biggest driver (27%). In 2024 work (28%), education (24%) and income (16%) lead, and the phone falls to 18%. The two surveys and models differ, so say "the drivers shifted", not "phones matter less".
 
 ### A5. Small categories
@@ -113,7 +115,7 @@ For the presenter and anyone answering judges' questions. Each limit has:
   A score of 90 means about a 59% account rate, not 90%. The ranking still holds: the rate rises at the top.
 - **What we did:**
   - Named it `inclusion_score` everywhere, with the caption "for ranking, not a probability".
-  - Calibration (`CalibratedClassifierCV`) is an optional upgrade `[if done]`.
+  - Calibration (`CalibratedClassifierCV`) is **not done**. It is an upgrade path; until then the UI never says "probability" or "%" next to a score.
 
 ### B3. Correlation, not cause
 - **Say:** "The model finds patterns, not causes. Giving someone a phone doesn't by itself open a bank account."
@@ -231,27 +233,42 @@ For the presenter and anyone answering judges' questions. Each limit has:
 
 ## D. Green Potential (component B)
 
-### D1. Firm-level data pending
-- **Say:** "Enterprise Surveys firm microdata needs approval. Until it arrives, we use published country-level indicators."
+### D1. Firm data is real, but thin on green items
+- **Say:** "Component B uses real Enterprise Surveys microdata: 3,300 firms in Kenya, Uganda, Ghana, Rwanda and Tanzania. The survey simply asks few questions about green practices."
+- **Evidence** (`artifacts/green_checks.json`):
+  - 3,300 firms scored; 47 dropped because they answered too few items.
+  - Only two green questions exist in these rounds: `ge7` (monitors CO₂ emissions) and `ge8d` (energy-management measures). `ge3` (weather damage) is a risk flag, not a practice, and is not used.
+  - Electricity intensity (electricity cost ÷ sales) covers 85–99% of firms per country (Tanzania lowest at 84.5%).
 - **What we did:**
-  - The 2×2 matrix plots **countries**, not firms.
-  - Message: "countries with many credit-constrained firms that already show green practices are where to launch green lending first."
-  - The **Y%** figure comes from this real country-level data.
+  - The deployed app shows **countries**, not firms: `green_matrix_country.parquet` holds weighted country shares only. Per-firm scores stay local (data licence).
+  - Every country counts equally in the pooled medians, so Kenya's 1,024 firms don't set the bar for everyone.
+- **If asked "Is this real firm data?":** "Yes, World Bank Enterprise Surveys microdata. Only country-level aggregates leave our laptops."
 
-### D2. The Green Score is a proxy
+### D2. The Green Score is a proxy from 3 items
 - **Say:** "It's a transparent proxy, not a certified environmental rating."
-- **What we did:**
-  - Published the formula and weights (PLAN.md §2.5).
-  - PCA check, ±20% weight sensitivity (share of rows that change quadrant), and Y% under equal weights `[after Step 12]`.
-- **If asked "Isn't the Green Score made up?":** "The weights are ours, so we publish them and show the result barely moves when we change them by 20%: `[x]%` of countries change quadrant."
+- **Formula** (PLAN.md §2.5):
+  - **Green Score** = 0.35 CO₂ monitoring + 0.35 energy management + 0.30 electricity intensity. Electricity intensity is a percentile within country × sector, inverted, so lower intensity scores higher.
+  - **Finance Gap** = 0.35 finance as an obstacle + 0.25 no credit + 0.25 rejected + 0.15 self-financed.
+  - "Priority for green lending" = above the pooled median on **both** (Finance Gap > 0.50 and Green Score > 0.21).
+- **Not available:** `ge7b` (CO₂ target) and `ge8b` (climate measures) are not in these survey rounds, so the score can't reward targets or adaptation.
+- **Checks** (`green_checks.json`):
 
-### D3. Synthetic firm demo
-- **Say:** "The firm-level view uses a clearly labelled synthetic sample that follows the real survey schema. It only proves the pipeline is ready for real data."
-- **What we did:**
-  - A banner on screen and `data_source = synthetic_sample` in every API response.
-  - **Never used for any statistic**, slide number or voting claim.
+  | Check | Result |
+  |---|---|
+  | PCA on the 3 items | PC1 loads 0.70 / 0.70 / 0.15 (50% of variance): agrees with giving the two practice items the most weight |
+  | Change any weight by ±20% | at most **1.9%** of firms change quadrant |
+  | Equal weights instead | Y% = 21.3% (vs 23.2%) |
+  | Y% by firm size | Small 22.9% · Medium 26.3% · Large 20.3% |
 
----
+- **If asked "Isn't the Green Score made up?":** "The weights are ours, so we publish them. When we change any of them by 20%, at most 1.9% of firms move to another quadrant, and equal weights give 21% instead of 23%."
+
+### D3. Different survey rounds, small samples, no synthetic data
+- **Say:** "The five countries were surveyed in different years, and one sample is small. We say so on the chart."
+- **Evidence:**
+  - Kenya and Uganda are 2025 rounds; Ghana, Rwanda and Tanzania are 2023. The question layouts differ (2023: combined `k82` / `k162`; 2025: split `k82a/b`, `k162a/b`; electricity cost `n2b` yearly vs `c32b` monthly). Both layouts are mapped in `etl_es.py` and documented in `docs/es_codebook.md`.
+  - Rwanda has only 358 firms, so its 13.6% has the widest uncertainty.
+  - The Philippines (2023) is in the download but **outside the matrix**: the story is East and West Africa, and the medians are pooled across African countries.
+- **Synthetic demo dropped:** the planned synthetic firm sample (Step 16) was cancelled once real microdata arrived. **No synthetic data is used anywhere** in the app, the API, the slides or the video.
 
 ### D4. Country Lens: Rwanda's data is older
 - **Say:** "Rwanda has no Findex survey after 2017, so we place it in the nearest market type, but we don't use it to build the types and we never pick it as 'where next'."
@@ -272,12 +289,26 @@ For the presenter and anyone answering judges' questions. Each limit has:
   - No raw or row-level data is in the public repo. `tests/test_data_policy.py` enforces this.
 - **If asked "Can Amina see individual customers?":** "In production, yes: she'd score *her own* customers through the API, as in the 'Score a Profile' screen. The survey data is only for training."
 
-### E2. Template explanations
+### E2. Template explanations (optional AI rewrite)
 - **Say:** "Explanations come from the model's SHAP values turned into sentences by a template. An optional AI rewrite only rephrases them."
+- **AI rewrite** (Step 17, off by default, `LLM_ENABLED`):
+  - it only rewrites the template, which stays the source of truth;
+  - a guardrail rejects any rewrite that changes the score ("82/100"), drops the suggested product, runs over 700 characters, or uses banned words ("probability", "chance", "%", "because", "creditworthy", "repay", any gender word);
+  - if there is no answer within 3 s, or anything fails, the template is shown;
+  - the response says `source: "llm"` or `source: "template"`, so the UI can label a rewrite "AI-written".
+
+  For the demo, rewrites for the presets and top groups are generated ahead of time and reviewed by a person (`artifacts/llm/rewrites.json`), so nothing unreviewed is shown live.
 - **How:** the top 3 features pushing the score up and the top 3 pushing it down (SHAP, summed per original feature; they add up exactly to the model's score). They are phrased as "signals that raise / lower the score", never "because".
 - **Left out on purpose:** country (market context; the bar is already per country), and urban/rural for Tanzania (inverted flag, A2).
 - **Limit:** the wording is simple. Without the LLM it can sound repetitive, but it never invents a reason that isn't in the SHAP output.
 - **Limit:** SHAP shows what the *model* relies on, not what causes account ownership (B3). "Has no mobile phone" as a barrier doesn't mean a phone alone opens an account.
+
+### E3. Free hosting
+- **Say:** "The demo runs on free tiers. That's a cost choice, not an architecture limit."
+- **Limits:**
+  - Render's free API sleeps when idle: the first call can take about 30 s. A GitHub Action pings `/health` every 10 minutes, and the app switches to **local mode** (same code and model, in-process) instead of waiting. The footer shows which one served the answer.
+  - The decision log (`decisions.sqlite`) is not permanent on Render; local mode keeps decisions in the session, with a CSV download.
+- **Scale path:** add auth, a Postgres decision store and scheduled retraining when new Findex or Enterprise Surveys rounds arrive.
 
 ---
 
@@ -289,5 +320,6 @@ For the presenter and anyone answering judges' questions. Each limit has:
 | "creditworthy", "eligible for credit" | "likely to adopt formal finance" |
 | "the model is fair" | "we audit outcomes by gender and location; here's the gap" |
 | "green-certified firms" | "firms/countries with stronger green practices (proxy score)" |
-| "real firm data" (for B-3) | "synthetic sample following the real schema" |
+| "green firms in Kenya are…" (from the local per-firm view) | "17% of Kenya's firms are a priority for green lending (1,024 firms surveyed, 2025)" |
+| "phones matter less now" | "the drivers shifted between the two surveys" |
 | "accuracy of 86%+" | "PR-AUC of X vs a 14% base rate" |

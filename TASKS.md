@@ -76,7 +76,7 @@ Key facts:
 - [x] `app/components/green_matrix.py` (Step 14): country points, selector, stacked shares, fairness table. Firm points (local or video only) not done; optional.
 - [x] `countries.py` + `pages/3_Country_Lens.py` (Step 15). Rwanda placed from Findex 2017.
 - [ ] Review Hà's fixes on `step14-15/green-ui-country-lens`: caption read from `green_items_used`, country selector, Rwanda fallback.
-- [ ] LIMITS.md section D:
+- [x] LIMITS.md section D (Hà, 30/11, on `docs/readme`; Refilwe to re-read):
   - D1: firm data is now real, but thin on green items;
   - D2: Green Score from 3 items, no `ge7b` / `ge8b`;
   - D3: the synthetic demo was dropped;

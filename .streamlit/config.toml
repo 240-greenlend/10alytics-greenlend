@@ -4,13 +4,14 @@
 [theme]
 showWidgetBorder = true
 showSidebarBorder = true
+paddingTop = "0.5rem"
 baseRadius = "8px"
 buttonRadius = "8px"
 font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
 codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
 codeFontSize = "0.85rem"
 baseFontSize = 15
-headingFontSizes = ["34px", "26px", "20px", "18px", "16px", "14px"]
+headingFontSizes = ["28px", "22px", "20px", "18px", "16px", "14px"]
 headingFontWeights = [650, 600, 600, 600, 600, 600]
 
 [theme.light]
