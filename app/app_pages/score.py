@@ -179,7 +179,11 @@ if result:
                   args=("reject",), disabled=bool(done))
     if done:
         st.caption(f"Decision saved: {done}. Score again to decide on another person.")
-    st.caption(f"Saved as {sid.removeprefix('custom-')}. GreenLend stores references, not names.")
+        if sid.startswith("custom-"):
+            st.caption(f"Saved as {sid.removeprefix('custom-')}. "
+                       "GreenLend stores references, not names.")
+    else:
+        st.caption("Product is based on the main job; use Edit if the person has other income.")
     if st.session_state.get("editing"):
         edit_dialog()
 
