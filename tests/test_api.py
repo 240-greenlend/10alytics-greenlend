@@ -130,6 +130,23 @@ def test_decisions_saved_without_profile_data(client):
     assert not set(cols) & set(PROFILE)  # no profile column exists
 
 
+def test_decision_history_by_officer_newest_first(client):
+    base = {"decision": "accept", "officer": "History Officer", "model_version": "v"}
+    first = client.post("/decisions", json={**base, "subject_id": "custom-KE-0042"}).json()
+    second = client.post("/decisions", json={**base, "subject_id": "preset-joseph",
+                                              "decision": "reject"}).json()
+    client.post("/decisions", json={**base, "subject_id": "x", "officer": "Someone Else"})
+    r = client.get("/decisions", params={"officer": "History Officer"})
+    assert r.status_code == 200
+    rows = r.json()
+    assert [row["id"] for row in rows] == [second["id"], first["id"]]
+    assert rows[1]["subject_id"] == "custom-KE-0042"
+    assert set(rows[0]) == {"id", "subject_id", "decision", "edited_text", "officer",
+                            "model_version", "saved_at"}
+    assert client.get("/decisions", params={"officer": "History Officer", "limit": 1}).json()[0]["id"] == second["id"]
+    assert client.get("/decisions").status_code == 422  # officer is required
+
+
 def test_decisions_reject_bad_input(client):
     base = {"subject_id": "x", "decision": "accept", "model_version": "v"}
     assert client.post("/decisions", json={**base, "decision": "maybe"}).status_code == 422
