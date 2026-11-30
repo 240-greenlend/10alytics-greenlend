@@ -28,7 +28,8 @@ page = st.navigation(
     position="hidden",
 )
 
-ui.header([(path, short, icon) for path, _, short, icon, _ in PAGES])
+active = next(path for path, title, *_ in PAGES if title == page.title)
+ui.header([(path, short, icon) for path, _, short, icon, _ in PAGES], active)
 st.title(page.title, icon=page.icon)
 page.run()
 ui.footer()

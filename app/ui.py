@@ -18,10 +18,6 @@ SEGMENTS = {
 DATA_SOURCE = "Zindi Financial Inclusion in Africa"
 
 NAV_CSS = Path(__file__).with_name("mobile_nav.css")
-NAV_COLORS = {  # match .streamlit/config.toml
-    "light": ("#FFFFFF", "#E2E8E3"),
-    "dark": ("#0B0F0C", "#26302A"),
-}
 
 
 def officer() -> str:
@@ -80,16 +76,14 @@ def api_badge() -> None:
                   on_click=api_client.retry_api, key="retry_api")
 
 
-def header(pages: list[tuple[str, str, str]]) -> None:
+def header(pages: list[tuple[str, str, str]], active: str = "") -> None:
     """Brand, welcome, API mode and the ONE navigation: a row under the brand on wide
     screens, a fixed bottom bar on phones (mobile_nav.css). No sidebar."""
-    try:
-        theme = st.context.theme.type or "light"
-    except Exception:
-        theme = "light"
-    bg, border = NAV_COLORS.get(theme, NAV_COLORS["light"])
-    st.html(f"<style>:root {{ --gl-nav-bg: {bg}; --gl-nav-border: {border}; }}\n"
-            f"{NAV_CSS.read_text()}</style>")
+    # Mark the active link by its position, so the nav layout stays the same.
+    n = next((i for i, (path, _, _) in enumerate(pages, 1) if path == active), 0)
+    css = NAV_CSS.read_text().replace(".st-key-nav_active",
+                                      f".st-key-app_nav > :nth-child({n})")
+    st.html(f"<style>{css}</style>")
     with st.container(horizontal=True, vertical_alignment="center", key="app_header"):
         st.markdown("**:material/eco: GreenLend**")
         with st.container(horizontal=True, vertical_alignment="center", width="content"):
@@ -100,10 +94,30 @@ def header(pages: list[tuple[str, str, str]]) -> None:
             st.menu_button(officer(), [SIGN_OUT], icon=":material/account_circle:",
                            type="tertiary", key="account_menu", on_click=_account_action,
                            help="Your account")
-    with st.container(horizontal=True, vertical_alignment="center"):
+    with st.container(horizontal=True, vertical_alignment="center", gap="small"):
         st.markdown(f"Welcome, **{officer()}**")
         st.space("stretch")
         api_badge()
+
+
+def first_name(preset: dict[str, Any]) -> str:
+    """Dropdown label: the person's first name only (the details sit in customer_card)."""
+    return preset["name"].split(",")[0]
+
+
+def customer_card(preset: dict[str, Any]) -> None:
+    """One clear card for the picked sample customer: name, story, then labelled facts."""
+    p = preset["profile"]
+    with st.container(border=True, key="customer_card"):
+        st.markdown(f"**:material/person: {first_name(preset)}**")
+        st.write(preset["story"])
+        with st.container(horizontal=True, gap="small"):
+            st.badge(f"Age {p['age_of_respondent']}", icon=":material/cake:", color="gray")
+            st.badge(p["job_type"], icon=":material/work:", color="gray")
+            st.badge(p["country"], icon=":material/public:", color="gray")
+            st.badge(p["location_type"], icon=":material/location_on:", color="gray")
+            st.badge("Has phone" if p["cellphone_access"] == "Yes" else "No phone",
+                     icon=":material/smartphone:", color="gray")
 
 
 def health() -> dict[str, Any] | None:

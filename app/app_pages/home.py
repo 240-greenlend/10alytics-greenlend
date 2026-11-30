@@ -3,6 +3,7 @@
 import streamlit as st
 
 import api_client
+import ui
 
 TOP_N = 5
 
@@ -39,7 +40,7 @@ with st.container(horizontal=True):
     st.metric("Unbanked who look bankable", f"{reachable / people:.0%}" if people else "n/a",
               border=True, help="Share of unbanked people in the sample whose score clears "
                                 "their country's bar.")
-    st.metric("People who look ready", f"{reachable:,.0f}", border=True)
+    st.metric("People who meet the bar", f"{reachable:,.0f}", border=True)
     st.metric("Your decisions today", len(decisions), border=True,
               help=f"Accepted {count['accept']}, edited {count['edit']}, rejected {count['reject']}. "
                    "Kept for this session.")
@@ -51,11 +52,11 @@ with left:
     with st.container(border=True):
         st.subheader("Quick score", icon=":material/bolt:")
         st.selectbox("Sample customers", list(presets), index=None,
-                     format_func=lambda i: presets[i]["name"], placeholder="Choose a customer",
+                     format_func=lambda i: ui.first_name(presets[i]), placeholder="Choose a customer",
                      key="home_pick")
         pick = st.session_state.get("home_pick")
         if pick:
-            st.caption(f":material/format_quote: {presets[pick]['story']}")
+            ui.customer_card(presets[pick])
         if st.button("Score", type="primary", icon=":material/query_stats:", key="home_score",
                      disabled=not pick, on_click=quick_score):
             st.switch_page("app_pages/score.py")
@@ -65,15 +66,17 @@ with left:
 with right:
     with st.container(border=True):
         st.subheader("Top groups to approach", icon=":material/groups:")
-        st.caption("Most people who look ready first. Cohorts with fewer than 20 people are hidden.")
+        st.caption("Most people who meet the bar first. The bar is a typical account holder's score. Cohorts with fewer than 20 people are hidden.")
         if not rows:
             st.info("No groups found.", icon=":material/filter_alt_off:")
         for i, r in enumerate(rows[:TOP_N]):
             with st.container(horizontal=True, vertical_alignment="center", key=f"top_{i}"):
-                phone = "phone" if r["cellphone_access"] == "Yes" else "no phone"
-                st.markdown(f"**{r['country']}** · {r['location_type']} · {phone} · {r['job_type']}  \n"
-                            f":gray[{r['share_look_bankable'] * r['n_unbanked']:,.0f} look ready · "
-                            f"{r['suggested_product']}]")
+                st.markdown(f"**{r['country']}** · {r['job_type']}  \n"
+                            f":gray[{r['share_look_bankable'] * r['n_unbanked']:,.0f} people meet the bar]  \n"
+                            f":gray[{r['suggested_product']}]")
+                st.badge(r["location_type"], color="gray")
+                st.badge("Has phone" if r["cellphone_access"] == "Yes" else "No phone",
+                         icon=":material/smartphone:", color="gray")
                 st.space("stretch")
                 st.button("Open", icon=":material/arrow_forward:", type="tertiary",
                           key=f"open_{i}", on_click=open_group, args=(r,))
