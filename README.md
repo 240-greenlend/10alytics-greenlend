@@ -261,7 +261,7 @@ The response contains `"inclusion_score": 0.8877`, `"segment": "underserved_like
 ## 9. Repo layout
 
 ```
-app/                Streamlit UI: Home.py, app_pages/ (home, score, portfolio), pages/3_Country_Lens.py,
+app/                Streamlit UI: Home.py, app_pages/ (home, score, portfolio, country_lens),
                     components/green_matrix.py, api_client.py (API first, local fallback)
 src/greenlend/      schemas · etl_zindi · etl_findex · etl_es · train_a · train_global · priority
                     explain (SHAP + templates) · llm (optional) · green · countries · service · api · artifacts

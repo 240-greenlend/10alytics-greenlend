@@ -48,15 +48,18 @@ def profile() -> dict:
 
 
 # --- Pick a person ---------------------------------------------------------------
-st.caption("See who looks ready for a first bank product, and why. Pick a sample "
-           "customer or fill in the form. Gender is never used.")
-st.selectbox("Sample customers", list(presets), index=None,
-             format_func=lambda i: presets[i]["name"], placeholder="Choose a customer",
+st.caption("Score anyone: fill in the form below, or start from a sample. "
+           "Gender is never used.")
+st.selectbox("Start from a sample (optional)", list(presets), index=None,
+             format_func=lambda i: ui.first_name(presets[i]), placeholder="Choose a customer",
              key="preset_pick", on_change=apply_preset,
              help="Invented profiles for trying the app. Not people from the dataset.")
 if st.session_state.get("preset_pick"):
-    st.caption(f":material/format_quote: {presets[st.session_state['preset_pick']]['story']}")
+    ui.customer_card(presets[st.session_state['preset_pick']])
 
+st.subheader("Profile to score", icon=":material/edit_note:")
+st.caption("Change any field to score a new person. The person is not saved. "
+           "Only your decision is.")
 with st.form("profile", border=True):
     a, b, c = st.columns(3)
     a.selectbox(LABELS["country"], schemas.COUNTRIES, key=k("country"))
