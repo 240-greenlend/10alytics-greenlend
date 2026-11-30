@@ -47,7 +47,7 @@ Two questions matter to her bank:
 | **Priority portfolio** | **Groups** of unbanked people (country × location × phone × job, at least 20 people each), ranked by how many look bankable. Click a group to see a typical person and why. Includes the **fairness check** and the **Finance Gap × Green matrix** |
 | **Country Lens** | Sub-Saharan countries clustered by inclusion and financial infrastructure, and **where to launch next** |
 
-How it works, in one paragraph: a LightGBM model trained on 23,524 survey answers (Kenya, Rwanda, Tanzania, Uganda) scores each person. SHAP turns the score into reasons, and a template turns the reasons into a sentence. An optional LLM layer can rewrite that sentence: it must answer within 3 s and pass a guardrail, otherwise the template is shown. Gender is **never** a model input: the API rejects it, and the core strips it. It is used only to audit fairness.
+How it works, in one paragraph (the LLM layer is off in the demo): a LightGBM model trained on 23,524 survey answers (Kenya, Rwanda, Tanzania, Uganda) scores each person. SHAP turns the score into reasons, and a template turns the reasons into a sentence. An optional LLM layer can rewrite that sentence: it must answer within 3 s and pass a guardrail, otherwise the template is shown. Gender is **never** a model input: the API rejects it, and the core strips it. It is used only to audit fairness.
 
 ## 3. Key results
 
@@ -74,7 +74,7 @@ All numbers come from the committed artifacts (`artifacts/metrics.json`, `metric
 | Gender (female 41.9% vs male 53.5%) | 11.9 pts ⚠ | 11.6 pts ⚠ |
 | Location (rural 35.3% vs urban 62.7%) | 29.4 pts ⚠ | 27.4 pts ⚠ |
 
-A bar per country closes the country gap. It does not close the gender or rural gaps, because those exist *inside* each country. We show this instead of hiding it, and the portfolio lets Amina pick rural women's groups directly. Details: [docs/LIMITS.md §C](docs/LIMITS.md).
+A bar per country closes the country gap. It does not close the gender or rural gaps, because those exist *inside* each country. We show this instead of hiding it. The portfolio's Rural filter lets Amina rank rural groups on their own, so they aren't crowded out by urban ones. Details: [docs/LIMITS.md §C](docs/LIMITS.md).
 
 ### Green lending (component B, Enterprise Surveys microdata)
 
@@ -91,7 +91,10 @@ A bar per country closes the country gap. It does not close the gender or rural 
 ### Model A-Global (scale path)
 
 - The same pipeline on **Global Findex 2025: 144,090 people in 140 economies**, survey-weighted. Hold-out ROC-AUC **0.877**, PR-AUC 0.945 (base rate 71%).
-- **Kenya, then and now:** in 2016–18 a mobile phone was the strongest signal (27% of the explanation). In 2024, with 90% of Kenyans banked, work (28%), education (24%) and income (16%) decide who is still left out.
+- **Kenya, then and now:**
+  - In 2016–18, a mobile phone was the strongest signal of having a bank account (27% of the explanation).
+  - In 2024, about 90% of Kenyan adults have an account (Findex counts mobile money), and work (28%), education (24%) and income (16%) decide who is still left out.
+  - The targets differ, so this compares drivers, not rates.
 
 ![Kenya driver comparison](docs/kenya_driver_comparison.png)
 

@@ -216,7 +216,10 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
   3. "Rural women remain the group the model recognises least well: recall 28% vs 65% for urban men. We show this rather than hide it."
   4. "Cost of the change: precision falls from 56% to 53%."
 - **Why the gaps remain:** gender is not an input, but the model leans on formal jobs, education and urban location, which rural women have less of (EDA §5; proxies in C1).
-- **What we do in the product:** the cohort view lets Amina pick rural women's segments directly. They are then ranked *within* their segment, not against urban men.
+- **What we do in the product:** the portfolio's Rural filter lets Amina rank rural segments on their own, so rural applicants aren't crowded out by urban ones. Cohorts have no gender column (gender is never used to select people), so there is no "rural women" filter.
+- **Gaps inside each country** (out-of-fold scores, all 3,312 account holders):
+  - the gender gap is 4–14 pts in every country (Rwanda 4.1, Tanzania 5.1, Kenya 8.9, Uganda 13.7);
+  - the rural gap is 32–43 pts in Kenya, Rwanda and Uganda; Tanzania is reversed (−13.9) because of its inverted label, A2.
 - **Next options** (each needs an explicit team decision; none implemented):
   - a bar per country × location;
   - reweighting the training data;
