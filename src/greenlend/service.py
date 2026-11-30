@@ -350,7 +350,8 @@ class GreenLendService:
 
     def economies_list(self) -> list[dict[str, Any]]:
         """The economies model="global" accepts, sorted by name (empty if A-Global is not loaded)."""
-        return sorted(({"economy": e, "name": n, "bankable_bar": round(self.bar_for(e, "global"), 4)}
+        return sorted(({"economy": e, "name": n, "bankable_bar": round(self.bar_for(e, "global"), 4),
+                        "data_source": FINDEX_SOURCE}
                        for e, n in self.economies.items()), key=lambda r: r["name"])
 
     def presets(self) -> list[dict[str, Any]]:

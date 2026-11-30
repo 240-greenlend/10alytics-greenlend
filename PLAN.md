@@ -295,7 +295,7 @@ The same API can be embedded in a lending app. Add auth, a Postgres decision sto
 │   ├── countries.py      k-means + cluster naming
 │   ├── service.py        GreenLendService: score, explain, cohorts, presets (used by API and UI fallback)
 │   └── api.py            thin FastAPI wrapper over service.py
-├── app/              Home.py + pages/1_Score_a_Profile.py, 2_Priority_Portfolio.py, 3_Country_Lens.py
+├── app/              Home.py (st.navigation) + app_pages/home.py, score.py, portfolio.py, country_lens.py; components/green_matrix.py
 ├── artifacts/        committed: model_a_africa.joblib  model_a_global.joblib  manifest.json  metrics.json
 │                                priority_cohorts.parquet  country_clusters.parquet  green_matrix_country.parquet
 │                     local only: priority_list.parquet  decisions.sqlite

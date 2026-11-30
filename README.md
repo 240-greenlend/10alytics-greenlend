@@ -313,6 +313,7 @@ Documents:
 - [PLAN.md](PLAN.md): scope, data, architecture.
 - [BUILD_STEPS.md](BUILD_STEPS.md): step-by-step build guide.
 - [docs/api_contract.md](docs/api_contract.md): the service and API contract.
+- [MODEL_CARD.md](MODEL_CARD.md): model card (intended use, data, metrics, fairness, limits).
 - [docs/LIMITS.md](docs/LIMITS.md): limits and fairness.
 - [docs/TRAINING.md](docs/TRAINING.md): how the models are trained.
 - [docs/MANUAL_TEST.md](docs/MANUAL_TEST.md): manual test guide.

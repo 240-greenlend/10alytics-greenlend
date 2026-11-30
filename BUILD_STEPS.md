@@ -543,7 +543,7 @@ services:
 
 ## Phase 3 · Nice-to-have
 
-### Step 15 — Country Lens (`countries.py`, `pages/3_Country_Lens.py`)
+### Step 15 — Country Lens (`countries.py`, `app/app_pages/country_lens.py`)
 1. **Findex country xlsx, `Data` sheet:** pick the 2024/25 values for account %, mobile money account %, and gender gap. Check the exact series names in the `Series Table` sheet.
 2. **FAS CSV:**
    - filter `SEX == "Total"` and `TYPE_OF_TRANSFORMATION == "Per 100,000 adults"`
@@ -561,7 +561,7 @@ services:
 ✅ **Done when:** the map renders on the deployed app and each cluster has a one-line description.
 
 > **Code ready 2026-11-29** (Refilwe; Rwanda fix by Hà):
-> - **Files:** `src/greenlend/countries.py`, `app/pages/3_Country_Lens.py`, `tests/test_countries.py`. `make countries` runs `make green` first, then writes `artifacts/country_clusters.parquet` and `country_clusters.json`.
+> - **Files:** `src/greenlend/countries.py`, `app/app_pages/country_lens.py` (moved from `app/pages/3_Country_Lens.py` in PR #15 so `st.navigation` shows it), `tests/test_countries.py`. `make countries` runs `make green` first, then writes `artifacts/country_clusters.parquet` and `country_clusters.json`.
 > - **Scope:** Sub-Saharan Africa by default (`--all` for every economy). Across all economies, mobile money is missing for 43% of countries, so the 30% rule would drop it and "mobile-led" would disappear.
 > - **Features:** account %, mobile money % and gender gap (Findex 2024); branches, ATMs and mobile money agents per 100k (FAS, latest year ≤ 2024). The three FAS counts are log-transformed before scaling. ISO3 comes from the FAS series code, so no name matching is needed.
 > - **Clusters:** k = 4 (silhouette 0.30), fitted on 35 countries:
