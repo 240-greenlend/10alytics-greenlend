@@ -331,3 +331,34 @@ def test_bad_input_is_rejected_before_any_call(change, state):
 def test_gender_is_rejected_locally_like_the_api(state):
     with pytest.raises(api_client.InputError):
         api_client.call("score", **PROFILE, gender_of_respondent="Female")
+
+
+# --- sign-in kept across a refresh, customer reference ------------------------------
+
+def test_sign_in_is_kept_in_the_url_and_restored_on_refresh():
+    at = AppTest.from_file(str(APP / "Home.py"), default_timeout=TIMEOUT)
+    at.run()
+    at.text_input(key="sign_in_name").input("Ramsey")
+    at.button(key="sign_in_btn").click().run()
+    assert at.query_params["officer"] in ("Ramsey", ["Ramsey"])
+    fresh = AppTest.from_file(str(APP / "Home.py"), default_timeout=TIMEOUT)
+    fresh.query_params["officer"] = "Ramsey"
+    fresh.run()
+    assert fresh.session_state["officer"] == "Ramsey"
+    assert fresh.title[0].value == "Home"
+
+
+def test_customer_reference_becomes_the_subject_id():
+    at = run("app_pages/score.py")
+    at.text_input(key="form_ref").input("KE-0042")
+    score_button(at).click().run()
+    assert not at.exception
+    assert at.session_state["subject_id"] == "custom-KE-0042"
+
+
+def test_customer_reference_rejects_a_name():
+    at = run("app_pages/score.py")
+    at.text_input(key="form_ref").input("Wanjiru Kamau")
+    score_button(at).click().run()
+    assert any("Never a name" in e.value for e in at.error)
+    assert "result" not in at.session_state

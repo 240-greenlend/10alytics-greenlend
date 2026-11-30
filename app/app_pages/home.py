@@ -15,6 +15,7 @@ def quick_score() -> None:
     for field, value in preset["profile"].items():
         st.session_state[f"form_{field}"] = value
     st.session_state["preset_pick"] = pick
+    st.session_state["form_ref"] = ""
     st.session_state["auto_score"] = True
 
 
