@@ -59,17 +59,6 @@ Key facts:
 - **Two finance layouts.** 2023 files use combined `k82` / `k162`; 2025 files (Kenya, Uganda) use split `k82a`/`k82b` and `k162a`/`k162b`. Electricity cost is `n2b` (annual) in 2023 and `c32b` (monthly) in 2025.
 - **Data policy.** The `.dta` files and every per-firm table stay local. Only aggregates go into git: the country table, and cohorts with n ≥ 20 only if added to the allow-list.
 
-### #TODO Hà
-- [x] **Step 13 item 5, merged (PR #16):** `/score` and `/explain` with `model: "global"` + Findex fields, bar per economy, `GET /economies`, contract v1.1 (§3.1, additive only). Updated with main on 30/11 (after PRs #12–#15): 268 tests pass, `make verify` OK. README §3 and §7 now mention `model: "global"` and `/economies`.
-  - [x] Merged; Model A Africa requests are unchanged, so no UI change is needed.
-  - [ ] After the Render redeploy: `/health` shows `model_versions.global`, and `/economies` returns 140 rows (at 09:40 UTC still the old build).
-- [x] Step 17: merge main into `step17/llm-layer` and resolve the conflicts (service, Makefile, README, TASKS); README §5–§6.
-- [x] Step 17: `make llm-cache` → 15 rewrites, each reviewed (3 regenerated, 1 trimmed), committed. PR #18.
-- [x] `docs/SUBMISSION.md` into PR #18; SUBMISSION §6–§7 mention `model: "global"` and `/economies`; 296 tests.
-- [x] MANUAL_TEST, TRAINING, LIMITS filled (PR #18).
-- [ ] Merge PR #18; share the key with Ramsey privately.
-- [ ] After Ramsey's Render check: flip "off in the demo" in README §2 and SUBMISSION §2; then delete `docs/drafts/POST_MERGE_UPDATES.md`.
-
 ### #TODO Refilwe
 - [ ] MODEL_CARD.md (Step 18) by 20:00 UTC: data, model, metrics, fairness table, limits. Copy numbers from README §3 and LIMITS, don't recompute.
 
