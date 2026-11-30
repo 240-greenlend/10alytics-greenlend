@@ -21,7 +21,9 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 5. **X% depends on the bar:** 7% of the unbanked at the median bar, between 1% (strict) and 26% (lenient).
 6. **The Green Score is a transparent proxy** built from only 3 survey items (CO₂ monitoring, energy management, electricity intensity) for 3,300 real firms in 5 African countries. It is not an environmental rating. Changing any weight by ±20% moves at most 1.9% of firms.
 
-**Scale path:** the same pipeline already runs on Global Findex 2025 (140 economies, 2024 data).
+7. **The AI only rephrases, and a person read every demo rewrite.** A guardrail keeps the score and the product; 3 of the 15 demo rewrites still broke our rules and were redone. In the demo, sign-in is just a name and the decision history is public: it holds subject ids and decisions, never profiles.
+
+**Scale path:** the same pipeline already runs on Global Findex 2025 (140 economies, 2024 data), served by the same API (`"model": "global"`).
 
 ---
 
@@ -298,7 +300,7 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
 
 ### E2. Template explanations (optional AI rewrite)
 - **Say:** "Explanations come from the model's SHAP values turned into sentences by a template. An optional AI rewrite only rephrases them."
-- **AI rewrite** (Step 17, off by default, `LLM_ENABLED`):
+- **AI rewrite** (Step 17, `LLM_ENABLED`; off by default in the code, **on in the demo** since 30/11, `/health → llm.enabled: true, prebuilt: 15`):
   - it only rewrites the template, which stays the source of truth;
   - a guardrail rejects any rewrite that changes the score ("82/100"), drops the suggested product, runs over 700 characters, or uses banned words ("probability", "chance", "%", "because", "creditworthy", "repay", any gender word);
   - if there is no answer within 3 s, or anything fails, the template is shown;

@@ -5,11 +5,11 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 
 **Deadline moved: submission is due 30/11 23:00 UTC+1 = 22:00 UTC (01/12 07:00 Japan time).** The old 10:59 UTC deadline and 04:00 UTC code freeze no longer apply; the new plan is below.
 
-**Status as of 30/11 10:45 UTC:** ✅ done · 🟡 in progress · ☐ not started · ❌ cancelled.
+**Status as of 30/11 13:15 UTC:** ✅ done · 🟡 in progress · ☐ not started · ❌ cancelled.
 - **Repo moved (30/11):** now `240-greenlend/10alytics-greenlend` (organization). Old URLs redirect. Ramsey is a repo **admin**; Refilwe keeps write. Update your local remote: `git remote set-url origin https://github.com/240-greenlend/10alytics-greenlend.git`.
 - **Coding is done.** `main` = PRs #1, #3–#7, #9–#20. 301 tests pass, `make verify` OK, `scripts/smoke_demo.py` DEMO FLOW OK. After the freeze: bug fixes only.
-- **Live API:** https://greenlend-api.onrender.com is `ok` but **behind `main`**: no `model_versions.global`, no `llm` block, `/economies` 404. Render and Streamlit Cloud deploy from **Ramsey's fork**, because they couldn't read the repo while it was private. The repo is public now. **Next:** Ramsey clicks "Sync fork", redeploys Render, reboots Streamlit.
-- **Live UI:** https://10alytics-greenlend-1.streamlit.app is **public**. It is behind `main` until the fork is synced.
+- **Live API:** https://greenlend-api.onrender.com is **current** (checked 13:15 UTC): `model_versions` has `africa` and `global`; `llm.enabled: true`, `prebuilt: 15`; `/economies` returns 140 rows with `data_source`; Wanjiru's `/explain` returns `source: "llm"`.
+- **Live UI:** https://10alytics-greenlend-1.streamlit.app is **public**.
 
 | ✓ | Step | Task | Owner | Due (UTC) | Japan time (Hà) | Notes |
 |---|---|---|---|---|---|---|
@@ -29,19 +29,20 @@ Steps refer to [BUILD_STEPS.md](BUILD_STEPS.md). Times are UTC, with Japan time 
 | ✅ | — | MANUAL_TEST (Steps 10–17), TRAINING (A-Global, other jobs), LIMITS fixes | Hà | 30/11 11:00 | 30/11 20:00 | In PR #18, separate commit. LIMITS C3 / E3 updated for PR #19 on 30/11 10:45 |
 | ✅ | 9 | `GET /decisions?officer=` (decision history, newest first, no profile data) | Ramsey | 30/11 12:30 | 30/11 21:30 | PR #17. Contract §4.7. Public in the demo (LIMITS E3) |
 | ✅ | 10 | **UI fixes:** sign-in kept across a refresh (`?officer=`), history loaded from `GET /decisions` at sign-in, optional customer reference (`custom-<ref>`, generated e.g. `KE-482913` when none is typed; at least one digit, so no plain names) | Ramsey | 30/11 12:30 | 30/11 21:30 | PR #19 |
-| 🟡 | 17 | LLM layer live on Render | Hà → Ramsey | 30/11 12:30 | 30/11 21:30 | Code + 15 reviewed rewrites merged (PR #18). Left: Hà sends the key privately → Ramsey, after the fork sync, sets `ANTHROPIC_API_KEY` (secret) and `LLM_ENABLED=true` → `/health → llm.enabled true, prebuilt 15`, and Wanjiru's text is labelled "AI-written". **If not done by 13:00, keep `LLM_ENABLED=false`** (the template is the default) |
+| ✅ | 17 | LLM layer live on Render | Hà → Ramsey | 30/11 12:30 | 30/11 21:30 | Key (secret) + `LLM_ENABLED=true` set by Ramsey; `/health → llm.enabled true, prebuilt 15`. README, SUBMISSION, LIMITS, MODEL_CARD say "on in the demo" |
 | ❄️ | — | **Code freeze**: bug fixes only after this point | Everyone | **30/11 13:00** | 30/11 22:00 | |
-| 🟡 | 11b | Sync the fork, redeploy API + UI, phone test over mobile data | Ramsey | 30/11 15:00 | 01/12 00:00 | ⛳ Must-have: the UI is public. Left: "Sync fork" → redeploy Render → reboot Streamlit → `/health` shows `model_versions.global` and `llm`; `/economies` 140 rows; refresh keeps you signed in; history comes back → phone test (MANUAL_TEST Steps 10, 11, 13, 17) |
+| 🟡 | 11b | Redeploy + phone test over mobile data | Ramsey | 30/11 15:00 | 01/12 00:00 | ⛳ Must-have. API redeployed and current ✅; UI public ✅. Left: confirm the Streamlit app runs the latest `main` (refresh keeps you signed in, history comes back, customer reference shown), then the phone test (MANUAL_TEST Steps 10, 11, 13, 17) |
 | ☐ | 19 | Slides + 2–3 minute video recorded on the deployed app | Ramsey | 30/11 18:00 | 01/12 03:00 | **No redeploy after recording.** Numbers only from the artifacts |
-| ☐ | 18 | README + SUBMISSION + LIMITS final; MODEL_CARD (Hà re-checks the numbers) | Refilwe + Hà | 30/11 20:00 | 01/12 05:00 | Left: video and slides links; flip "off in the demo" in README §2 and SUBMISSION §2 once the LLM is on in Render; Refilwe reads MODEL_CARD. (Old Country Lens paths fixed.) |
+| 🟡 | 18 | README + SUBMISSION + LIMITS final; MODEL_CARD | Refilwe + Hà | 30/11 20:00 | 01/12 05:00 | Done: LLM "on in the demo" everywhere; README API table (`GET /decisions`, `/economies` `data_source`), sign-in and history; SUBMISSION form texts within the character limits + other form answers; LIMITS 30-second item 7. **Left:** video and slides links (README + SUBMISSION); Refilwe reads MODEL_CARD |
 | ☐ | 20 | Submit + test on another device + screenshot the confirmation | Hà | 30/11 21:00 | 01/12 06:00 | |
 | 🚨 | — | **Organisers' final deadline** (23:00 UTC+1) | — | **30/11 22:00** | 01/12 07:00 | 1 h buffer after submission |
 
 ## Hand-offs to watch
 
-- **Ramsey, now:** "Sync fork" → redeploy Render → reboot Streamlit → LLM env on Render → check the live app → phone test.
+- **Ramsey, now:** confirm the Streamlit app is on the latest `main` → phone test → record the demo (shot list) → slides with screenshots.
 - **Hà, now:** send the Anthropic key to Ramsey privately (password manager or let him paste it into Render; never in chat or git).
-- **Ramsey → Hà:** once `/health → llm.enabled` is `true`, Hà changes "off in the demo" to "on" in README §2 and SUBMISSION §2. If the LLM stays off, keep the text.
+- ~~**Ramsey → Hà:** LLM on in Render → docs say "on in the demo".~~ ✅ Done 13:15 UTC.
+- **Ramsey → Hà:** send the video and slides links; Hà adds them to the README and SUBMISSION.
 - **Everyone at 13:00:** code freeze. From then on: deploy, video, docs, submission.
 - **After the video is recorded:** no redeploys. A redeploy wipes `decisions.sqlite` on Render (the decision history).
 - **Until Render and Streamlit point at `240-greenlend/10alytics-greenlend`:** sync the fork after every merge, or the live app falls behind.
@@ -68,12 +69,13 @@ Key facts:
 - [x] PR #17: `GET /decisions?officer=` + contract §4.7.
 - [x] PR #19: sign-in kept across a refresh, history at sign-in, customer reference.
 - [x] Fairness table and green matrix on Portfolio (PRs #11, #14); Country Lens in the nav (PR #15).
-- [ ] "Sync fork" with `240-greenlend/10alytics-greenlend` `main`, redeploy Render, reboot Streamlit Cloud.
-- [ ] On Render: `ANTHROPIC_API_KEY` as a **secret** and `LLM_ENABLED=true` (the other LLM vars are in `render.yaml`).
+- [x] Redeploy Render from the latest `main` (API current, 13:15 UTC).
+- [ ] Confirm Streamlit Cloud runs the latest `main` (reboot, or redeploy from `240-greenlend/10alytics-greenlend`).
+- [x] On Render: `ANTHROPIC_API_KEY` as a **secret** and `LLM_ENABLED=true` (the other LLM vars are in `render.yaml`).
 - [ ] Check the live app:
-  - `/health` shows `model_versions.global` and `llm.enabled true, prebuilt 15`;
-  - `/economies` returns 140 rows;
-  - Wanjiru's text is labelled "AI-written";
+  - [x] `/health` shows `model_versions.global` and `llm.enabled true, prebuilt 15` (13:15 UTC);
+  - [x] `/economies` returns 140 rows;
+  - [ ] in the app, Wanjiru's text is labelled "AI-written";
   - a refresh keeps you signed in, and your history comes back.
 
   If the LLM looks wrong, set `LLM_ENABLED=false`: no code change is needed.

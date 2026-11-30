@@ -102,7 +102,7 @@ Every number below comes from a committed artifact:
 ## 6. Explanations and the optional LLM layer
 
 - **Template text:** written from the SHAP signals as "signals that raise / lower the score", never "because". Country and economy are market context and are never given as reasons.
-- **Optional Claude rewrite** (`LLM_ENABLED`, off by default):
+- **Optional Claude rewrite** (`LLM_ENABLED`; off by default in the code, **on in the demo**):
   - it has 3 s to answer;
   - a guardrail checks that the score and the product are kept, the text stays within 700 characters, and there are no banned words ("probability", "%", "because", "creditworthy", gender words);
   - anything else falls back to the template;

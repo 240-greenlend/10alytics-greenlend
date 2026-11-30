@@ -42,12 +42,12 @@ Two questions matter to her bank:
 
 | Screen | What Amina sees |
 |---|---|
-| **Home** | A quick score, today's top groups to approach, and her recent decisions |
-| **Score a profile** | One person's **inclusion score (0–100)** against the bankable bar for their country, the 3 signals that raise it and the 3 that lower it, and a **suggested first product**. She can then **Accept, Edit or Reject** the suggestion. Five sample customers (Wanjiru, Joseph, Grace, Daniel, Esther) are one click away |
+| **Home** | A quick score, today's top groups to approach, and her decision history (it comes back when she signs in again) |
+| **Score a profile** | One person's **inclusion score (0–100)** against the bankable bar for their country, the 3 signals that raise it and the 3 that lower it, and a **suggested first product**. She can then **Accept, Edit or Reject** the suggestion. Five sample customers (Wanjiru, Joseph, Grace, Daniel, Esther) are one click away. A custom profile gets a customer reference such as `KE-482913`, never a name |
 | **Priority portfolio** | **Groups** of unbanked people (country × location × phone × job, at least 20 people each), ranked by how many look bankable. Click a group to see a typical person and why. Includes the **fairness check** and the **Finance Gap × Green matrix** |
 | **Country Lens** | Sub-Saharan countries clustered by inclusion and financial infrastructure, and **where to launch next** |
 
-How it works, in one paragraph (the LLM layer is off in the demo): a LightGBM model trained on 23,524 survey answers (Kenya, Rwanda, Tanzania, Uganda) scores each person. SHAP turns the score into reasons, and a template turns the reasons into a sentence. An optional LLM layer can rewrite that sentence: it must answer within 3 s and pass a guardrail, otherwise the template is shown. Gender is **never** a model input: the API rejects it, and the core strips it. It is used only to audit fairness.
+How it works, in one paragraph: a LightGBM model trained on 23,524 survey answers (Kenya, Rwanda, Tanzania, Uganda) scores each person. SHAP turns the score into reasons, and a template turns the reasons into a sentence. A Claude rewrite (**on in the demo**) makes that sentence read naturally: it must answer within 3 s and pass a guardrail, otherwise the template is shown. The app labels it "AI-written". Gender is **never** a model input: the API rejects it, and the core strips it. It is used only to audit fairness.
 
 ## 3. Key results
 
@@ -123,7 +123,7 @@ flowchart LR
   end
   ART --> SVC
 
-  API["FastAPI on Render<br/>/score /explain /cohorts /presets /decisions /health"]
+  API["FastAPI on Render<br/>/score /explain /economies /cohorts /presets /decisions /health"]
   UI["Streamlit Cloud<br/>Home · Score · Portfolio · Country Lens"]
   DB[("decisions.sqlite<br/>subject id + decision only")]
 
@@ -216,7 +216,7 @@ make test    # pytest: contracts, data policy, artifact hashes, fairness, API, U
 | `make countries` | Country Lens clusters (runs `green` first) |
 | `make inspect` | Print the model's metrics and sample explanations |
 
-**Optional AI rewrite of the explanation (Step 17):** off by default.
+**Optional AI rewrite of the explanation (Step 17):** off by default in the code; **on in the demo** (`LLM_ENABLED=true` on Render, `/health → llm.enabled: true, prebuilt: 15`).
 
 ```bash
 cp .env.example .env     # gitignored: paste the key into ANTHROPIC_API_KEY= and set LLM_ENABLED=true
@@ -240,7 +240,8 @@ make llm-cache                    # presets + top 10 groups → artifacts/llm/re
 **Changing a library version:** scikit-learn and LightGBM must match `manifest.json → environment`. To upgrade, edit the pins in `requirements.txt`, run `make pipeline`, and commit both together.
 
 **Deploy:**
-- API: `render.yaml` (Blueprint).
+- Repo: `240-greenlend/10alytics-greenlend` (public).
+- API: `render.yaml` (Blueprint). The secret `ANTHROPIC_API_KEY` and `LLM_ENABLED=true` are set in the Render dashboard.
 - UI: Streamlit Cloud, main file `app/Home.py`, secret `API_URL = "https://greenlend-api.onrender.com"`.
 - A GitHub Action (`keep-awake.yml`) pings `/health` every 10 minutes.
 
@@ -255,9 +256,10 @@ Full contract: [docs/api_contract.md](docs/api_contract.md).
 | `GET /cohorts?country=&location=&phone=&job=&limit=` | Priority groups (n ≥ 20), most reachable first |
 | `GET /presets` | The five sample customers |
 | `POST /decisions` | Log Accept / Edit / Reject (subject id only, never a profile) |
-| `GET /health` | Model versions, artifact hashes, bars, library check |
+| `GET /decisions?officer=&limit=` | An officer's decision history, newest first (subject ids and decisions only). Public in the demo, see [LIMITS E3](docs/LIMITS.md) |
+| `GET /health` | Model versions, artifact hashes, bars, library check, LLM status |
 | `POST /score`, `POST /explain` with `"model": "global"` | A-Global (Findex 2025, 140 economies): 7 Findex fields, bar per economy. See [api_contract §3.1](docs/api_contract.md) |
-| `GET /economies` | The 140 economies A-Global accepts (ISO3, name, bankable bar) |
+| `GET /economies` | The 140 economies A-Global accepts (ISO3, name, bankable bar, `data_source`) |
 
 ```bash
 curl -s -X POST https://greenlend-api.onrender.com/explain -H 'Content-Type: application/json' -d '{
@@ -277,11 +279,15 @@ A-Global example: `{"model": "global", "economy": "KEN", "location_type": "Rural
 - **Gender is never a model input.** It is blocked at the API (422) and stripped in the core. It is used only to audit outcomes (§3, Fairness).
 - **Segments, not individuals.** The deployed app shows groups of 20 or more people. The per-person list exists only on a laptop and is never deployed.
 - **Human in the loop.** Every suggestion is a proposal that the officer accepts, edits or rejects.
-- **Explanations say "signals", not "because".** SHAP shows correlation, not cause. The default text comes from a template. The optional LLM rewrite is marked `source: "llm"`, must keep the score and the product, can't use words like "probability" or "because", and falls back to the template.
+- **Demo sign-in is a name, not an account.** The decision history is visible to anyone who uses the same name. It never holds profiles, and a redeploy wipes it. Production would add the bank's login and a proper database.
+- **Explanations say "signals", not "because".** SHAP shows correlation, not cause. The text comes from a template. In the demo a Claude rewrite rephrases it:
+  - it must keep the score and the product, and can't use words like "probability" or "because"; otherwise the template is shown;
+  - the 15 pre-built rewrites (5 sample customers, top 10 groups) were read by a person, and 3 were redone;
+  - any other rewrite is live, so the app labels it "AI-written" (`source: "llm"`).
 - **Known limits:**
   - the training data is a 2016–18 survey of four countries;
   - Tanzania's urban/rural flag looks inverted, so location is never given as a reason there;
-  - LightGBM beats the baseline only slightly (+0.016 PR-AUC);
+  - LightGBM beats the baseline only slightly (+0.017 PR-AUC, 95% CI includes 0);
   - the Green Score is a proxy built from 3 survey items;
   - Rwanda's country data is from 2017.
 
