@@ -146,11 +146,11 @@ GLOBAL_PHRASES: dict[tuple[str, str], str] = {
     ("work", "In workforce"): "is in the workforce",
     ("work", "Out of workforce"): "is out of the workforce",
     ("work", "Unknown"): "did not state whether they work",
-    ("income", "Q1 (poorest)"): "is in the poorest 20% of households in their economy",
-    ("income", "Q2"): "is in the second-poorest 20% of households in their economy",
-    ("income", "Q3"): "is in the middle 20% of households in their economy",
-    ("income", "Q4"): "is in the second-richest 20% of households in their economy",
-    ("income", "Q5 (richest)"): "is in the richest 20% of households in their economy",
+    ("income", "Q1 (poorest)"): "is in the poorest fifth of households in their economy",
+    ("income", "Q2"): "is in the second-poorest fifth of households in their economy",
+    ("income", "Q3"): "is in the middle fifth of households in their economy",
+    ("income", "Q4"): "is in the second-richest fifth of households in their economy",
+    ("income", "Q5 (richest)"): "is in the richest fifth of households in their economy",
     ("income", "Unknown"): "did not state a household income",
 }
 GLOBAL_NUMERIC_PHRASES: dict[str, str] = {"age": "is {value} years old"}

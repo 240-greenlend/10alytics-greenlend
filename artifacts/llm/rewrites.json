@@ -1,0 +1,172 @@
+{
+  "note": "Pre-built Claude rewrites (scripts/build_llm_cache.py). Served only when \"reviewed\": true and the template hash matches. Shown with the AI-written tag.",
+  "model_version": "africa-2026-11-29-9339330",
+  "entries": [
+    {
+      "id": "preset:0",
+      "label": "Wanjiru, 34, Nairobi trader",
+      "reviewed": true,
+      "suggested_product": "Micro-loan (via mobile money)",
+      "template_sha256": "61e883e32c83e718e00f7a6fa852d425500001d8c3c519e1d35923c23edd55a5",
+      "template": "Inclusion score 89/100, at or above the bankable bar for Kenya (82). Signals that raise the score: the person has secondary education, has access to a mobile phone and is self-employed. No strong barriers. Suggested first product: Micro-loan (via mobile money).",
+      "text": "This person has an inclusion score of 89/100, at or above the bankable bar for Kenya (82). Signals that raise the score are their secondary education, access to a mobile phone and self-employment. No strong barriers stand out. A good first product to offer is a Micro-loan (via mobile money).",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:49Z",
+      "edited_by_reviewer": true
+    },
+    {
+      "id": "preset:1",
+      "label": "Joseph, 52, rural farmer",
+      "reviewed": true,
+      "suggested_product": "Agri input loan",
+      "template_sha256": "a82e01224b184d01612ad868ed45f608310aae2bb0f1fe1215587d0571c4cf7b",
+      "template": "Inclusion score 20/100, below the bankable bar for Kenya (82). Signals that raise the score: the person is 52 years old, is the head of the household and works in farming or fishing. Main barriers: the person has no access to a mobile phone and has primary education. Suggested first product: Agri input loan.",
+      "text": "This person has an inclusion score of 20/100, which sits below Kenya's bankable bar of 82. Their score is raised by being 52 years old, being the head of the household and working in farming or fishing. The main barriers that lower the score are having no access to a mobile phone and having primary education. A good first product to suggest is the Agri input loan.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:49:44Z"
+    },
+    {
+      "id": "preset:2",
+      "label": "Grace, 23, student with a phone",
+      "reviewed": true,
+      "suggested_product": "Mobile-money wallet / savings",
+      "template_sha256": "eac166bb790292ad76333bed0dd237851df84edff96692810579ae4427de2dfb",
+      "template": "Inclusion score 78/100, below the bankable bar for Kenya (82). Signals that raise the score: the person has tertiary education, has access to a mobile phone and lives in a household of 5. Main barriers: the person has no income, is 23 years old and has never married. Suggested first product: Mobile-money wallet / savings.",
+      "text": "This person has an inclusion score of 78/100, just below Kenya's bankable bar of 82. Their tertiary education, access to a mobile phone and a household of 5 all raise the score. Having no income, being 23 years old and never having married are the main barriers that lower it. A good first product to offer is the Mobile-money wallet / savings.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:49:47Z"
+    },
+    {
+      "id": "preset:3",
+      "label": "Daniel, 41, informal worker",
+      "reviewed": true,
+      "suggested_product": "Mobile-money wallet / savings",
+      "template_sha256": "87b8b4ca718aebda8dd1dc6b50096b710067aeb1bbf5cd5557a258fce3731dae",
+      "template": "Inclusion score 25/100, below the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, is the head of the household and is married or living with a partner. Main barriers: the person is informally employed, has primary education and lives in a rural area. Suggested first product: Mobile-money wallet / savings.",
+      "text": "This person has an inclusion score of 25/100, which is below Rwanda's bankable bar of 60. Signals that raise the score are having access to a mobile phone, being the head of the household and being married or living with a partner. The main barriers lowering it are informal employment, primary education and living in a rural area. The suggested first product to offer is Mobile-money wallet / savings.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:49:50Z"
+    },
+    {
+      "id": "preset:4",
+      "label": "Esther, 29, salaried nurse",
+      "reviewed": true,
+      "suggested_product": "Basic bank account + salary account",
+      "template_sha256": "f61678c68b20adc044e11222f0937b42f769ddb78ec49e51e603fb108d8a1ce6",
+      "template": "Inclusion score 97/100, at or above the bankable bar for Kenya (82). Signals that raise the score: the person is formally employed by the government, has vocational or specialised training and has access to a mobile phone. Main barriers: the person is the spouse of the household head. Suggested first product: Basic bank account + salary account.",
+      "text": "This person has an inclusion score of 97/100, at or above the bankable bar for Kenya (82). Signals that raise the score are formal government employment, vocational or specialised training, and access to a mobile phone. The main barrier to keep in mind is that the person is the spouse of the household head. A good first product to suggest is Basic bank account + salary account.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:49:52Z"
+    },
+    {
+      "id": "cohort:RW-Rural-Yes-Farming_and_Fishing",
+      "label": "Rwanda · Rural · phone Yes · Farming and Fishing",
+      "reviewed": true,
+      "suggested_product": "Agri input loan (via mobile money)",
+      "template_sha256": "fe32e98445b5c667f98145b5ef03843b094fe6c8cbcf16f0df2d919669078841",
+      "template": "Inclusion score 56/100, below the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, is 38 years old and is the head of the household. Main barriers: the person has primary education and lives in a rural area. Suggested first product: Agri input loan (via mobile money).",
+      "text": "This person has an inclusion score of 56/100, just below Rwanda's bankable bar of 60. Signals that raise the score are access to a mobile phone, being 38 years old and being the head of the household. The main barriers that lower it are having primary education and living in a rural area. A good first product to suggest is the Agri input loan (via mobile money).",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:49:55Z"
+    },
+    {
+      "id": "cohort:RW-Rural-Yes-Self_employed",
+      "label": "Rwanda · Rural · phone Yes · Self employed",
+      "reviewed": true,
+      "suggested_product": "Micro-loan (via mobile money)",
+      "template_sha256": "eb9c041fd6c48bcf9287fdddb7d6c5030c1ec395d2bce09a90197b1550fb0ed8",
+      "template": "Inclusion score 71/100, at or above the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, is self-employed and is 33 years old. Main barriers: the person has primary education. Suggested first product: Micro-loan (via mobile money).",
+      "text": "This person has an inclusion score of 71/100, at or above Rwanda's bankable bar of 60. Their access to a mobile phone, being self-employed and being 33 years old all raise the score. The main barrier is having primary education, which lowers it. A good first product to offer is the Micro-loan (via mobile money).",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:49:57Z"
+    },
+    {
+      "id": "cohort:KE-Urban-Yes-Self_employed",
+      "label": "Kenya · Urban · phone Yes · Self employed",
+      "reviewed": true,
+      "suggested_product": "Micro-loan (via mobile money)",
+      "template_sha256": "03059c36c6fb5647dd03ea2093d30922a9e7fd0d6e1b91003085ff62606abf41",
+      "template": "Inclusion score 75/100, below the bankable bar for Kenya (82). Signals that raise the score: the person has access to a mobile phone, is self-employed and lives in an urban area. Main barriers: the person has primary education. Suggested first product: Micro-loan (via mobile money).",
+      "text": "This person has an inclusion score of 75/100, which sits below Kenya's bankable bar of 82. Their score is raised by having access to a mobile phone, being self-employed and living in an urban area. The main barrier lowering the score is having primary education. A good first product to suggest is Micro-loan (via mobile money).",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:52Z"
+    },
+    {
+      "id": "cohort:RW-Urban-Yes-Self_employed",
+      "label": "Rwanda · Urban · phone Yes · Self employed",
+      "reviewed": true,
+      "suggested_product": "Micro-loan (via mobile money)",
+      "template_sha256": "3fcb48334230ef8325b3ba8d545f990468d87eba8cd0f7f8fb493e1e4d2317a2",
+      "template": "Inclusion score 78/100, at or above the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, is self-employed and is 33 years old. Main barriers: the person has primary education. Suggested first product: Micro-loan (via mobile money).",
+      "text": "This person has an inclusion score of 78/100, which is at or above the bankable bar for Rwanda (60). Signals that raise the score are having access to a mobile phone, being self-employed and being 33 years old. The main barrier, which lowers the score, is having primary education. A good first product to suggest is the Micro-loan (via mobile money).",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:02Z"
+    },
+    {
+      "id": "cohort:RW-Urban-Yes-Informally_employed",
+      "label": "Rwanda · Urban · phone Yes · Informally employed",
+      "reviewed": true,
+      "suggested_product": "Mobile-money wallet / savings",
+      "template_sha256": "1382cf2c0b258b0892e1425ad2cf3d0dc8cf71f39a29aff7f4523c693adcfca0",
+      "template": "Inclusion score 51/100, below the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, lives in an urban area and is 30 years old. Main barriers: the person is informally employed and has primary education. Suggested first product: Mobile-money wallet / savings.",
+      "text": "This person has an inclusion score of 51/100, below the bankable bar of 60 for Rwanda. Having access to a mobile phone, living in an urban area and being 30 years old all raise the score. The main barriers that lower it are informal employment and having primary education. The suggested first product to offer is the Mobile-money wallet / savings.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:55Z"
+    },
+    {
+      "id": "cohort:KE-Urban-Yes-Formally_employed_Private",
+      "label": "Kenya · Urban · phone Yes · Formally employed Private",
+      "reviewed": true,
+      "suggested_product": "Basic bank account + salary account",
+      "template_sha256": "f339fe19a1a6129837b83e9d1abf19efe43f5b8ca8bb48c893d1a2bebf768548",
+      "template": "Inclusion score 90/100, at or above the bankable bar for Kenya (82). Signals that raise the score: the person is formally employed in the private sector, has secondary education and has access to a mobile phone. Main barriers: the person has never married. Suggested first product: Basic bank account + salary account.",
+      "text": "This person has an inclusion score of 90/100, at or above Kenya's bankable bar of 82. Formal employment in the private sector, secondary education and access to a mobile phone all raise the score. The main barrier is that the person has never married, which lowers the score. A good first product to offer is Basic bank account + salary account.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:09Z"
+    },
+    {
+      "id": "cohort:RW-Urban-Yes-Other_Income",
+      "label": "Rwanda · Urban · phone Yes · Other Income",
+      "reviewed": true,
+      "suggested_product": "Mobile-money wallet / savings",
+      "template_sha256": "a9517c1c61539f55308c8a099d63b52d33450d13514375c9d3be4cf053ba8871",
+      "template": "Inclusion score 80/100, at or above the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, has another source of income and lives in an urban area. Main barriers: the person has primary education. Suggested first product: Mobile-money wallet / savings.",
+      "text": "This person has an inclusion score of 80/100, at or above the bankable bar for Rwanda (60). Signals that raise the score are access to a mobile phone, another source of income and living in an urban area. The main barrier that lowers the score is having primary education. A good first product to suggest is the Mobile-money wallet / savings.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:12Z"
+    },
+    {
+      "id": "cohort:TZ-Rural-Yes-Self_employed",
+      "label": "Tanzania · Rural · phone Yes · Self employed",
+      "reviewed": true,
+      "suggested_product": "Micro-loan (via mobile money)",
+      "template_sha256": "7c54cda19033dd29a4aa67e84ec7119c74453b5feb47b27d17993898f03df902",
+      "template": "Inclusion score 59/100, below the bankable bar for Tanzania (76). Signals that raise the score: the person has access to a mobile phone, is 34 years old and is the head of the household. Main barriers: the person has primary education. Suggested first product: Micro-loan (via mobile money).",
+      "text": "This person has an inclusion score of 59/100, below the bankable bar of 76 for Tanzania. Having access to a mobile phone, being 34 years old and being the head of the household all raise the score. The main barrier that lowers it is having primary education. A good first product to suggest is Micro-loan (via mobile money).",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:15Z"
+    },
+    {
+      "id": "cohort:RW-Rural-Yes-Informally_employed",
+      "label": "Rwanda · Rural · phone Yes · Informally employed",
+      "reviewed": true,
+      "suggested_product": "Mobile-money wallet / savings",
+      "template_sha256": "f53f3784f72b5757dbb383458a96ea83385b6ef51008e0b91fa19b15128b4f11",
+      "template": "Inclusion score 41/100, below the bankable bar for Rwanda (60). Signals that raise the score: the person has access to a mobile phone, is 33 years old and is the head of the household. Main barriers: the person is informally employed, has primary education and lives in a rural area. Suggested first product: Mobile-money wallet / savings.",
+      "text": "This person has an inclusion score of 41/100, below Rwanda's bankable bar of 60. Their score is raised by having access to a mobile phone, being 33 years old and being the head of the household. It is lowered by informal employment, primary education and living in a rural area. A good first product to suggest is Mobile-money wallet / savings.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:18Z"
+    },
+    {
+      "id": "cohort:TZ-Rural-Yes-Formally_employed_Private",
+      "label": "Tanzania · Rural · phone Yes · Formally employed Private",
+      "reviewed": true,
+      "suggested_product": "Basic bank account + salary account",
+      "template_sha256": "057fb426ad34e2a6a003736c05bb3a5376eebf7ff4000c0626265ff3ba130e0e",
+      "template": "Inclusion score 67/100, below the bankable bar for Tanzania (76). Signals that raise the score: the person is formally employed in the private sector, has access to a mobile phone and is the head of the household. Main barriers: the person has primary education and is divorced or separated. Suggested first product: Basic bank account + salary account.",
+      "text": "This person has an inclusion score of 67/100, which sits below Tanzania's bankable bar of 76. Several signals raise the score: formal employment in the private sector, access to a mobile phone, and being the head of the household. The main barriers that lower the score are having primary education and being divorced or separated. A good first product to suggest is Basic bank account + salary account.",
+      "model": "claude-opus-5-5",
+      "generated_at": "2026-11-30T09:50:21Z"
+    }
+  ]
+}

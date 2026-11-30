@@ -1,3 +1,9 @@
+# Load local env vars (ANTHROPIC_API_KEY, LLM_*) if .env exists
+ifneq (,$(wildcard .env))
+include .env
+export
+endif
+
 check-data:
 	python scripts/check_data.py
 
@@ -35,6 +41,9 @@ verify:
 inspect:
 	python scripts/inspect_model.py
 
+llm-cache:
+	python scripts/build_llm_cache.py $(ARGS)
+
 api:
 	uvicorn greenlend.api:app --reload
 
@@ -44,4 +53,4 @@ ui:
 test:
 	pytest -q
 
-.PHONY: check-data etl etl-findex train-global global train priority green countries train-quick inspect pipeline verify api ui test
+.PHONY: check-data etl etl-findex train-global global train priority green countries train-quick inspect pipeline verify api ui test llm-cache

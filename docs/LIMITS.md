@@ -181,7 +181,7 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
   - We flag any recall gap above 10 points.
 - **Honest caveat:** removing gender doesn't remove bias. Proxies remain: `relationship_with_head` (spouses 10.7% vs heads of household 17.7%) and `marital_status`. That's why we *measure* outcomes by gender rather than assume fairness.
 - **If asked "Will this reinforce the gap?":**
-  - "That's the risk we test for. The audit shows the model recognises bankable rural women less well: recall 28% vs 65% for urban men. We report it and let Amina target rural women's segments directly."
+  - "That's the risk we test for. The audit shows the model recognises bankable rural women less well: recall 28% vs 65% for urban men. We report it, and the Rural filter lets Amina rank rural groups on their own so they aren't crowded out by urban ones."
   - "A human approves every suggestion."
   - "Because the model targets *adoption*, it can be used deliberately to reach women's segments that look bankable but are unbanked."
 
@@ -216,7 +216,10 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
   3. "Rural women remain the group the model recognises least well: recall 28% vs 65% for urban men. We show this rather than hide it."
   4. "Cost of the change: precision falls from 56% to 53%."
 - **Why the gaps remain:** gender is not an input, but the model leans on formal jobs, education and urban location, which rural women have less of (EDA §5; proxies in C1).
-- **What we do in the product:** the cohort view lets Amina pick rural women's segments directly. They are then ranked *within* their segment, not against urban men.
+- **What we do in the product:** the portfolio's Rural filter lets Amina rank rural segments on their own, so rural applicants aren't crowded out by urban ones. Cohorts have no gender column (gender is never used to select people), so there is no "rural women" filter.
+- **Gaps inside each country** (out-of-fold scores, all 3,312 account holders):
+  - the gender gap is 4–14 pts in every country (Rwanda 4.1, Tanzania 5.1, Kenya 8.9, Uganda 13.7);
+  - the rural gap is 32–43 pts in Kenya, Rwanda and Uganda; Tanzania is reversed (−13.9) because of its inverted label, A2.
 - **Next options** (each needs an explicit team decision; none implemented):
   - a bar per country × location;
   - reweighting the training data;
@@ -295,12 +298,15 @@ Every number below comes from a committed artifact (`artifacts/metrics.json`, `m
   - it only rewrites the template, which stays the source of truth;
   - a guardrail rejects any rewrite that changes the score ("82/100"), drops the suggested product, runs over 700 characters, or uses banned words ("probability", "chance", "%", "because", "creditworthy", "repay", any gender word);
   - if there is no answer within 3 s, or anything fails, the template is shown;
-  - the response says `source: "llm"` or `source: "template"`, so the UI can label a rewrite "AI-written".
+  - the response says `source: "llm"` or `source: "template"`, and the score card shows "AI-written" or "Template" under the text;
+  - **privacy:** when it is on, only the template paragraph (no gender, no IDs, no raw profile) is sent to Anthropic's API.
 
-  For the demo, rewrites for the presets and top groups are generated ahead of time and reviewed by a person (`artifacts/llm/rewrites.json`), so nothing unreviewed is shown live.
-- **How:** the top 3 features pushing the score up and the top 3 pushing it down (SHAP, summed per original feature; they add up exactly to the model's score). They are phrased as "signals that raise / lower the score", never "because".
+  For the demo, rewrites for the presets and top groups are generated ahead of time and reviewed by a person (`artifacts/llm/rewrites.json`), so the sample customers and top groups never show an unreviewed text.
+- **Limit: the guardrail can't catch everything.** It checks the score, the product and banned words, not meaning. In the review of the first 15 rewrites, 3 failed our rules even though they passed the guardrail: two added outreach advice, and one called 51 vs a bar of 60 "just below". They were regenerated, and one was trimmed by hand. A **live** rewrite (any profile that isn't pre-built) gets no human review, so the score card labels it "AI-written" and the template stays the source of truth.
+- **How:** the top 3 features pushing the score up and the top 3 pushing it down (SHAP, summed per original feature; with the base value they add up exactly to the model's raw log-odds output). They are phrased as "signals that raise / lower the score", never "because".
 - **Left out on purpose:** country (market context; the bar is already per country), and urban/rural for Tanzania (inverted flag, A2).
 - **Limit:** the wording is simple. Without the LLM it can sound repetitive, but it never invents a reason that isn't in the SHAP output.
+- **If asked "Can the AI make things up?":** "It can only rephrase. A code check rejects any rewrite that changes the score or product or uses probability language, and then we show the template."
 - **Limit:** SHAP shows what the *model* relies on, not what causes account ownership (B3). "Has no mobile phone" as a barrier doesn't mean a phone alone opens an account.
 
 ### E3. Free hosting

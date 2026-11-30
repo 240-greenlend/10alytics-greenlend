@@ -29,3 +29,5 @@ artifacts/*
 !artifacts/green_matrix_country.parquet
 !artifacts/country_clusters.parquet
 !artifacts/priority_cohorts.parquet
+!artifacts/llm/
+!artifacts/llm/rewrites.json

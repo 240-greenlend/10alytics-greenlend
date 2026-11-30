@@ -1,6 +1,10 @@
-# Training Model A (Africa): how to run it yourself
+# Training the models: how to run them yourself
 
-Step 5 of [BUILD_STEPS.md](../BUILD_STEPS.md). Code: [`src/greenlend/train_a.py`](../src/greenlend/train_a.py). A full run takes about 15 seconds on a laptop.
+- **Model A Africa** (Steps 5–6, §1–§9): [`src/greenlend/train_a.py`](../src/greenlend/train_a.py), then [`priority.py`](../src/greenlend/priority.py). A full run takes about 15 seconds on a laptop.
+- **Model A-Global** (Step 13, §10): [`src/greenlend/train_global.py`](../src/greenlend/train_global.py), about 40 seconds.
+- **Other offline jobs** (Steps 12, 15, 17, §11): green matrix, Country Lens, pre-built LLM rewrites.
+
+Steps refer to [BUILD_STEPS.md](../BUILD_STEPS.md).
 
 ---
 
@@ -157,11 +161,13 @@ At the operating bar on the hold-out, **recall** = share of real account holders
 | Gender × location | 39.0 pts ⚠ | 37.2 pts ⚠ |
 | Female · Rural recall | 26.8% | 28.1% |
 
-**Interpretation:** the country fix works for countries only. The gender and urban/rural gaps exist *inside* each country. Gender is not an input, but the model relies on signals (formal job, education, urban) that rural women have less of. This is the expected effect of proxies (EDA §5 and LIMITS.md C1).
+**Interpretation:** the country fix works for countries only. The gender and urban/rural gaps exist *inside* each country. With out-of-fold scores on all 3,312 account holders:
+- the gender gap is 4–14 pts in every country;
+- the rural gap is 32–43 pts in Kenya, Rwanda and Uganda; Tanzania is reversed because of its inverted label (LIMITS A2). Gender is not an input, but the model relies on signals (formal job, education, urban) that rural women have less of. This is the expected effect of proxies (EDA §5 and LIMITS.md C1).
 
 **Don't "fix" the rest silently.** Options to discuss as a team:
 1. **Report it** (done): fairness slide + MODEL_CARD.
-2. **Use it in the product:** the cohort view (Step 6) lets Amina deliberately target rural women's segments, ranked *within* the segment rather than against urban men.
+2. **Use it in the product:** the Portfolio's Rural filter lets Amina rank rural segments on their own, so rural applicants aren't crowded out by urban ones. Cohorts have no gender column (gender is never used to select people), so there is no "rural women" filter.
 3. **Further group-specific bars** (e.g. country × location): a policy choice with legal and ethical weight. Only with an explicit team decision. Bars by gender are ruled out.
 
 Small groups (e.g. Uganda, 36 account holders in the hold-out) give noisy recall. Treat country gaps as indicative.
@@ -202,3 +208,74 @@ Small groups (e.g. Uganda, 36 account holders in the hold-out) give noisy recall
 | `MISMATCH` during `make etl` | Your raw file differs from the team's; re-download (README) |
 | Numbers differ slightly from §5 | Different library versions or CPU threads. Small differences (±0.005) are normal; big ones mean different data, so run `make check-data`. |
 | Want to compare settings | Use `--out-dir /tmp/expN` per experiment, then diff the `metrics.json` files |
+
+---
+
+## 10. Model A-Global (Findex 2025, Step 13)
+
+```bash
+make global                      # = make etl-findex + make train-global
+# or step by step:
+make etl-findex                  # checks the sha256, reads ONLY 13 raw columns → data/processed/findex_clean.parquet
+make train-global                # = python -m greenlend.train_a --model global
+python -m greenlend.train_a --model global --quick    # smoke run
+```
+
+What the run does (same recipe as Model A Africa, adapted to a weighted survey):
+
+```
+Findex 144,090 rows · 140 economies · survey weight wgt
+├─ 20% hold-out (stratified on account × region)
+└─ 80% train
+   ├─ ① 5-fold CV, LogReg vs LightGBM, fitted and scored with wgt
+   ├─ ② winner = best mean CV PR-AUC
+   └─ ③ bankable bar per economy = weighted median OOF score of account holders
+④ hold-out metrics: overall, per region, Kenya / Tanzania / Uganda
+⑤ refit the winner on all rows → model_a_global.joblib
+⑥ Kenya driver comparison (Zindi vs Findex, share of mean |SHAP| per concept) → docs/kenya_driver_comparison.png
+```
+
+Reference console output (2026-11-30):
+
+```
+Findex: 144,090 rows · 140 economies · weighted account rate 71.0% · train 115,272 / hold-out 28,818
+CV logreg  PR-AUC 0.942 ± 0.001 · ROC-AUC 0.868 · recall_at_10 0.140 (weighted)
+CV lgbm    PR-AUC 0.946 ± 0.001 · ROC-AUC 0.878 · recall_at_10 0.140 (weighted)
+Bankable bar (weighted median OOF score of account holders): overall 0.7978 · KEN 0.8759 · TZA 0.4592 · UGA 0.6573
+Winner: lgbm · hold-out PR-AUC 0.945 (base 0.707) · ROC-AUC 0.877 · recall_at_10 0.141
+  KEN: n 201 · base 88.0% · ROC-AUC 0.802
+  TZA: n 215 · base 60.0% · ROC-AUC 0.753
+  UGA: n 237 · base 74.8% · ROC-AUC 0.799
+Kenya drivers (share of mean |SHAP|): Zindi Mobile phone 27%, Education 20%, Household role (Zindi only) 17% | Findex Work 28%, Education 24%, Mobile phone 18%
+```
+
+How to read it:
+- **recall@10% is uninformative here:** with a 71% base rate, its maximum is 0.14. Use PR-AUC and ROC-AUC.
+- **The target is broader than Zindi's:** Findex "account" includes mobile money, so the Kenya chart compares *drivers*, not rates (LIMITS A6).
+- **Rwanda is not in Findex 2025**, so the Kenya / Tanzania / Uganda rows are the only cross-check with Model A Africa.
+
+Files written:
+
+| File | What it is | Commit it? |
+|---|---|---|
+| `model_a_global.joblib` | Pipeline refit on all rows, weighted (~1.5 MB) | ✅ |
+| `metrics_global.json` | CV, hold-out, by region and economy, Kenya comparison, `bankable_bar_by_economy`, `economies` (ISO3 → name). A separate file, so `metrics.json` and `make verify` are untouched | ✅ |
+| `manifest.json` | `models.global` entry | ✅ |
+| `docs/kenya_driver_comparison.png` | The slide chart | ✅ |
+
+- The service serves A-Global only if `metrics_global.json` has `bankable_bar_by_economy`. An older file keeps `model: "global"` off, and the API returns `422`.
+- Retraining with the same data and versions gives an identical joblib. Only `model_version` (date + git commit) changes.
+
+## 11. Other offline jobs
+
+| Command | Step | Writes | Check |
+|---|---|---|---|
+| `make green` | 12 | `green_matrix_country.parquet`, `green_checks.json` (per-firm table stays local) | MANUAL_TEST Step 12 |
+| `make countries` | 15 | `country_clusters.parquet`, `country_clusters.json` (runs `make green` first) | MANUAL_TEST Step 15 |
+| `make llm-cache` | 17 | `artifacts/llm/rewrites.json`: Claude rewrites for the 5 presets + top 10 groups | Read every entry, then `ARGS="--approve"` or set `"reviewed": true` |
+
+`make llm-cache` details:
+- `ARGS="--dry-run"` prints the templates without calling the API.
+- Re-running keeps the entries whose template hash is unchanged. After a retrain, only changed templates are regenerated.
+- Each call costs money: it needs `ANTHROPIC_API_KEY` in `.env` and credit on the account. If the first 3 calls all fail with an API error (no key, no credit), it stops early and leaves the file unchanged.
+- Review rule we used: keep the score and the product, add no advice, no "just below" when the gap is large. 3 of the first 15 were regenerated, and one was trimmed by hand (`edited_by_reviewer: true`).

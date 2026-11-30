@@ -160,6 +160,9 @@ def test_every_global_category_value_has_a_phrase():
         for v in values:
             assert explain.phrase_global(col, v)
     assert explain.phrase_global("age", 41) == "is 41 years old"
+    # No "%" in any phrase: it reads like a probability, and the LLM guardrail bans it.
+    assert not any("%" in p for p in explain.GLOBAL_PHRASES.values())
+    assert not any("%" in p for p in explain.PHRASES.values())
 
 
 @pytest.mark.parametrize("work, phone, product", [

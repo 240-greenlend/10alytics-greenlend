@@ -62,7 +62,7 @@ def test_size_budget(manifest):
 def test_allow_list_matches_gitignore():
     lines = (ROOT / ".gitignore").read_text().splitlines()
     negated = {ln[len("!artifacts/"):] for ln in lines if ln.startswith("!artifacts/")}
-    assert negated == set(artifacts.COMMITTED_PATTERNS)
+    assert negated == set(artifacts.COMMITTED_PATTERNS) | set(artifacts.COMMITTED_NOT_MANAGED)
 
 
 def _git(*args):

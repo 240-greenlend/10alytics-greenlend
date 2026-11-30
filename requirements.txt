@@ -10,6 +10,7 @@ pandera==0.36.0
 scikit-learn==1.9.1
 lightgbm==4.7.0
 shap==0.54.1
+anthropic==2.14.0
 joblib==1.6.0
 fastapi==0.165.0
 uvicorn[standard]==0.54.0

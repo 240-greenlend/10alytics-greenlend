@@ -47,7 +47,7 @@ Two questions matter to her bank:
 | **Priority portfolio** | **Groups** of unbanked people (country × location × phone × job, at least 20 people each), ranked by how many look bankable. Click a group to see a typical person and why. Includes the **fairness check** and the **Finance Gap × Green matrix** |
 | **Country Lens** | Sub-Saharan countries clustered by inclusion and financial infrastructure, and **where to launch next** |
 
-How it works, in one paragraph: a LightGBM model trained on 23,524 survey answers (Kenya, Rwanda, Tanzania, Uganda) scores each person. SHAP turns the score into reasons, and a template turns the reasons into a sentence. An optional LLM layer can rewrite that sentence: it must answer within 3 s and pass a guardrail, otherwise the template is shown. Gender is **never** a model input: the API rejects it, and the core strips it. It is used only to audit fairness.
+How it works, in one paragraph (the LLM layer is off in the demo): a LightGBM model trained on 23,524 survey answers (Kenya, Rwanda, Tanzania, Uganda) scores each person. SHAP turns the score into reasons, and a template turns the reasons into a sentence. An optional LLM layer can rewrite that sentence: it must answer within 3 s and pass a guardrail, otherwise the template is shown. Gender is **never** a model input: the API rejects it, and the core strips it. It is used only to audit fairness.
 
 ## 3. Key results
 
@@ -74,7 +74,7 @@ All numbers come from the committed artifacts (`artifacts/metrics.json`, `metric
 | Gender (female 41.9% vs male 53.5%) | 11.9 pts ⚠ | 11.6 pts ⚠ |
 | Location (rural 35.3% vs urban 62.7%) | 29.4 pts ⚠ | 27.4 pts ⚠ |
 
-A bar per country closes the country gap. It does not close the gender or rural gaps, because those exist *inside* each country. We show this instead of hiding it, and the portfolio lets Amina pick rural women's groups directly. Details: [docs/LIMITS.md §C](docs/LIMITS.md).
+A bar per country closes the country gap. It does not close the gender or rural gaps, because those exist *inside* each country. We show this instead of hiding it. The portfolio's Rural filter lets Amina rank rural groups on their own, so they aren't crowded out by urban ones. Details: [docs/LIMITS.md §C](docs/LIMITS.md).
 
 ### Green lending (component B, Enterprise Surveys microdata)
 
@@ -92,7 +92,10 @@ A bar per country closes the country gap. It does not close the gender or rural 
 
 - The same pipeline on **Global Findex 2025: 144,090 people in 140 economies**, survey-weighted. Hold-out ROC-AUC **0.877**, PR-AUC 0.945 (base rate 71%).
 - **Served by the same API:** `/score` and `/explain` take `"model": "global"`, with a bar per economy (weighted median out-of-fold score of account holders: Kenya 88 · Uganda 66 · Tanzania 46). The app's screens stay on Model A Africa.
-- **Kenya, then and now:** in 2016–18 a mobile phone was the strongest signal (27% of the explanation). In 2024, with 90% of Kenyans banked, work (28%), education (24%) and income (16%) decide who is still left out.
+- **Kenya, then and now:**
+  - In 2016–18, a mobile phone was the strongest signal of having a bank account (27% of the explanation).
+  - In 2024, about 90% of Kenyan adults have an account (Findex counts mobile money), and work (28%), education (24%) and income (16%) decide who is still left out.
+  - The targets differ, so this compares drivers, not rates.
 
 ![Kenya driver comparison](docs/kenya_driver_comparison.png)
 
@@ -178,7 +181,9 @@ All files were downloaded on 2026-11-28. Enterprise Surveys variables and codes:
 | `artifacts/priority_cohorts.parquet` | ✅ | Unbanked groups, n ≥ 20 (`data_source = zindi_financial_inclusion_africa`) |
 | `artifacts/green_matrix_country.parquet` | ✅ | Country-level Finance Gap × Green (`es_microdata`) |
 | `artifacts/country_clusters.parquet` | ✅ | Country clusters (`findex_2024_country+imf_fas`) |
+| `artifacts/llm/rewrites.json` | ✅ | AI rewrites of the preset and top-group explanations, reviewed by a person (template text only, no profiles) |
 | `artifacts/priority_list.parquet`, `decisions.sqlite` | ❌ | Per-person list and decision log, local only |
+| `.env` | ❌ | API key (template: `.env.example`) |
 
 ## 6. Setup and run
 
@@ -211,7 +216,26 @@ make test    # pytest: contracts, data policy, artifact hashes, fairness, API, U
 | `make countries` | Country Lens clusters (runs `green` first) |
 | `make inspect` | Print the model's metrics and sample explanations |
 
-**Optional LLM rewrite** (off by default): copy `.env.example` to `.env`, set `ANTHROPIC_API_KEY` and `LLM_ENABLED=true`. Never commit `.env`. On Render, set the key as a secret.
+**Optional AI rewrite of the explanation (Step 17):** off by default.
+
+```bash
+cp .env.example .env     # gitignored: paste the key into ANTHROPIC_API_KEY= and set LLM_ENABLED=true
+make api                 # the Makefile loads .env; /explain returns source "llm" when a rewrite passes the guardrail
+```
+
+Pre-built rewrites for the demo, so the presets and top groups never wait on (or pay for) a live call:
+
+```bash
+make llm-cache ARGS="--dry-run"   # show the templates that would be sent (no call)
+make llm-cache                    # presets + top 10 groups → artifacts/llm/rewrites.json
+# read every entry, set "reviewed": true on the good ones (or ARGS="--approve"), then commit the file
+```
+
+- Only reviewed entries whose template is unchanged are served.
+- A timeout (3 s), an error or a rejected rewrite falls back to the template.
+- `/health → llm` shows whether the layer is on, how many pre-built rewrites are loaded, and the counters.
+- On Render, set `ANTHROPIC_API_KEY` as a secret, then `LLM_ENABLED=true`.
+- When it is on, only the template paragraph is sent to the model provider: no gender, no IDs, no raw profile.
 
 **Changing a library version:** scikit-learn and LightGBM must match `manifest.json → environment`. To upgrade, edit the pins in `requirements.txt`, run `make pipeline`, and commit both together.
 
@@ -272,7 +296,7 @@ src/greenlend/      schemas · etl_zindi · etl_findex · etl_es · train_a · t
                     explain (SHAP + templates) · llm (optional) · green · countries · service · api · artifacts
 artifacts/          committed models, metrics, manifest and aggregate tables (allow-list)
 docs/               api_contract · LIMITS · es_codebook · TRAINING · MANUAL_TEST · charts
-scripts/            check_data · verify_pipeline · inspect_model · smoke_demo
+scripts/            check_data · verify_pipeline · inspect_model · smoke_demo · build_llm_cache
 tests/              pytest suite (contracts, data policy, artifacts, models, API, UI)
 notebooks/          EDA
 ```

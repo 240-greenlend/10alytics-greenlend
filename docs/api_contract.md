@@ -160,7 +160,7 @@ A profile with barriers, e.g. preset "Daniel" (Rwanda): *"Inclusion score 25/100
 | `phrase` | Human words for the reason. The UI shows these as two columns. |
 | `text` | One paragraph for the score card; editable via Accept / **Edit** / Reject. Format: score and bar (0–100) → "Signals that raise the score: …" → "Main barriers: …" (or "No strong barriers.") → "Suggested first product: …". Never says "probability", "%" or "because". |
 | `suggested_product` | Already real. One of `explain.PRODUCTS`: `Basic bank account + salary account`, `Agri input loan (via mobile money)`, `Agri input loan`, `Micro-loan (via mobile money)`, `Micro-loan`, `Mobile-money wallet / savings`, `Group savings (chama) onboarding`. Rule in §4.2.1. |
-| `source` | `"template"` (now) or `"llm"` (Step 17, shown with an "AI-written" label). |
+| `source` | `"template"` or `"llm"`. `"llm"` only when `LLM_ENABLED` is on **and** Claude's rewrite passed the guardrail (same score and product, no banned words) within 3 s. **The UI must show an "AI-written" tag when `source == "llm"`.** All other keys are identical either way; only `text` changes. |
 
 #### 4.2.1 Product rule (`explain.suggest_product`, ordered, first match wins)
 **Job is checked before phone.**

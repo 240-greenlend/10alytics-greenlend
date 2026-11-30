@@ -36,6 +36,10 @@ COMMITTED_PATTERNS: tuple[str, ...] = (
     "country_clusters.parquet",
     "priority_cohorts.parquet",
 )
+# Committed, but not pipeline output, so not in the manifest or `make verify`:
+# reviewed Claude rewrites from scripts/build_llm_cache.py (a subfolder, so
+# committed_files() never lists them).
+COMMITTED_NOT_MANAGED: tuple[str, ...] = ("llm/", "llm/rewrites.json")
 LOCAL_ONLY: tuple[str, ...] = ("priority_list.parquet", "decisions.sqlite")
 MANIFEST = "manifest.json"
 
