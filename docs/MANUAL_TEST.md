@@ -1,4 +1,4 @@
-# Manual test guide: Steps 1–12
+# Manual test guide: Steps 1–17
 
 Use this to check each step by hand on your own laptop: after a merge, before the demo, or when something looks wrong. Every section lists the commands to run, what you should see, and a checklist.
 
@@ -218,8 +218,6 @@ curl -s -X POST $API/decisions -H 'Content-Type: application/json' \
 
 ## Step 10 — Streamlit UI
 
-> The UI is on branch `step10/streamlit-integrations` (Ramsey) and not merged yet. Test it there: `git switch step10/streamlit-integrations`.
-
 ```bash
 make api                                   # terminal 1 (optional)
 API_URL=http://127.0.0.1:8000 make ui      # terminal 2 → http://localhost:8501
@@ -227,9 +225,13 @@ API_URL=http://127.0.0.1:8000 make ui      # terminal 2 → http://localhost:850
 
 Demo flow, with the API running:
 
-- [ ] **Score page:** choose the preset "Wanjiru". It shows **"Inclusion score: 89 / 100"** with the caption "ranking score … not a probability", and no "%" next to the score.
-- [ ] Positive and negative reasons appear in two columns, with the suggested product.
-- [ ] Accept, Edit and Reject work. Edit opens a prefilled text box. The decision appears in the CSV download.
+- [ ] **Sign-in:** the app asks for a name first. After "Continue", the name sits in the account menu at the top right, and "Sign out" goes back to the sign-in form.
+- [ ] **Navigation:** 4 pages: Home, Score, Portfolio, Countries. There is no Streamlit sidebar.
+- [ ] **Home:** quick score, the top groups to approach, and "Your decisions today". "Open" on a group opens the Portfolio already filtered.
+- [ ] **Score page:** choose the sample customer "Wanjiru". The customer card shows her story. The score card shows **"89 / 100"** with the caption "ranking score … not a probability", and no "%" next to the score.
+- [ ] Positive and negative reasons appear in two columns, with the suggested product. Under the text: "Template" (or "AI-written" when Step 17 is on).
+- [ ] Accept, Edit and Reject work. Edit opens a prefilled text box. The decision appears in "Your decisions" and in the CSV download ("Download as CSV").
+- [ ] When score and bar round to the same number, both show one decimal (e.g. "81.6 / 100, bar 82.4"), never "82 below 82".
 - [ ] **Portfolio page:** the country, location, phone and job filters work. The headline X% is visible. The table is sorted by reachable people. The caption says "Cohorts with fewer than 20 people are hidden".
 - [ ] Clicking a cohort shows a live score and SHAP reasons for its `representative_profile`.
 - [ ] The footer says **"Served by API"**.
@@ -241,26 +243,27 @@ Local mode:
 
 Phone layout:
 
-- [ ] In browser dev tools, set the width to 390 px: the bottom navigation bar appears, and there is no horizontal scroll.
-- [ ] `pytest -q tests/test_app.py` passes (on that branch).
+- [ ] In browser dev tools, set the width to 390 px: the bottom bar shows the 4 pages and highlights the active one, the account menu stays top right, and there is no horizontal scroll.
+- [ ] `pytest -q tests/test_app.py` passes.
 
 ## Step 11 — Deploy
 
 **11a, API on Render** (done):
 
 ```bash
-curl -s --max-time 60 https://greenlend-api.onrender.com/health | python -m json.tool | head -15
+curl -s --max-time 60 https://greenlend-api.onrender.com/health | python -m json.tool | head -40
 gh run list --workflow keep-awake.yml --limit 3
 ```
 
-- [ ] `status ok`. The `model_versions.africa` value matches `artifacts/metrics.json → model_version` on `main` (if it doesn't, Render hasn't redeployed yet).
+- [ ] `status ok`. `model_versions.africa` matches `artifacts/metrics.json → model_version` on `main`, and `model_versions.global` matches `metrics_global.json → model_version`. If either doesn't match, Render hasn't redeployed yet.
 - [ ] The first call after a long pause can take ~50 s (cold start). A second call is fast.
 - [ ] The keep-awake runs are `completed success`, every ~10 minutes.
 - [ ] `/score` with gender returns `422` on the live URL too (rerun the Step 9 curl with `API=https://greenlend-api.onrender.com`).
 
-**11b, UI on Streamlit Cloud** (not done yet):
+**11b, UI on Streamlit Cloud** (deployed, public since 30/11):
 
-- [ ] The app URL opens; the secret `API_URL` is set to the Render URL.
+- [ ] https://10alytics-greenlend-1.streamlit.app opens in a private window **without a Streamlit account**.
+- [ ] The secret `API_URL` is set to the Render URL; the footer says "Served by API".
 - [ ] The full demo flow from Step 10 works on the **deployed** app.
 - [ ] **Phone test** on a real phone (mobile data, not Wi-Fi): pages load, there is no horizontal scroll, and buttons can be tapped.
 - [ ] Local mode on the cloud: suspend the Render service (or set a wrong `API_URL`). The app must still score with the "Local mode" footer, which proves `packages.txt` (`libgomp1`) works.
@@ -299,6 +302,84 @@ git check-ignore -v data/processed/es_firms.parquet
 - [ ] `python -m greenlend.etl_es --all` also runs. It adds the Philippines and changes the pooled medians, so **don't** commit that output. Rerun `make green` afterwards.
 - [ ] `pytest -q tests/test_artifacts.py` still passes: both green files are registered in `manifest.json → artifacts`.
 
+## Step 13 — A-Global (Findex 2025)
+
+```bash
+make global              # Findex ETL + train (~40 s) → model_a_global.joblib, metrics_global.json, docs/kenya_driver_comparison.png
+python -c "import json; m=json.load(open('artifacts/metrics_global.json')); print(m['n_rows'], m['winner'], round(m['holdout']['roc_auc'],3), round(m['holdout']['pr_auc'],3)); print({e: m['bankable_bar_by_economy'][e] for e in ['KEN','TZA','UGA']}, len(m['economies']))"
+```
+
+| Check | Expected |
+|---|---|
+| Rows | 144,090 rows, **140 economies**, winner `lgbm` |
+| Hold-out | ROC-AUC **0.877**, PR-AUC 0.945 (weighted base rate 0.707) |
+| Bars | KEN 0.8759 · TZA 0.4592 · UGA 0.6573 · 140 economies |
+| Chart | `docs/kenya_driver_comparison.png`: Zindi phone 27% → Findex work 28%, education 24% |
+
+Through the API (with `make api` running):
+
+```bash
+G='{"model":"global","economy":"KEN","location_type":"Rural","phone":"Yes","education":"Secondary","work":"In workforce","income":"Q2","age":34}'
+curl -s -X POST $API/explain -H 'Content-Type: application/json' -d "$G" | python -m json.tool | head -12
+curl -s $API/economies | python -c "import json,sys; r=json.load(sys.stdin); print(len(r), r[0])"
+curl -s -o /dev/null -w "%{http_code}\n" -X POST $API/score -H 'Content-Type: application/json' -d "${G%\}},\"gender\":\"Female\"}"
+curl -s -o /dev/null -w "%{http_code}\n" -X POST $API/score -H 'Content-Type: application/json' -d "${G/KEN/XXX}"
+```
+
+- [ ] `/explain`: `inclusion_score 0.9003`, `bankable_bar 0.8759`, `model "global"`, text "…bankable bar for Kenya (88)…", product "Micro-loan (via mobile money)".
+- [ ] `/economies`: `140 {'economy': 'ALB', 'name': 'Albania', …}`.
+- [ ] gender → `422`; unknown economy `XXX` → `422`. A Zindi profile with `"model": "global"` → `422`.
+- [ ] Model A Africa requests are unchanged (rerun the Step 9 checks).
+- [ ] `pytest -q tests/test_train_global.py tests/test_etl_findex.py tests/test_api.py tests/test_service.py` passes.
+
+## Step 14 — Fairness table and green matrix in the UI
+
+On the **Portfolio** page:
+
+- [ ] "Fairness check" expander: the per-country bar closes the country gap (28.7 → 3.2 pts); gender (11.6) and location (27.4) are flagged ⚠.
+- [ ] "Green lending by country" expander: the country selector defaults to **Kenya, 17%**; choosing Tanzania shows **45%**. The caption gives the pooled **23%** and `data_source: es_microdata`.
+- [ ] The chart has one dot per country (no firm points) and a stacked bar of quadrant shares.
+- [ ] `pytest -q tests/test_green_view.py tests/test_app.py` passes.
+
+## Step 15 — Country Lens
+
+```bash
+make countries           # runs `make green` first → artifacts/country_clusters.{parquet,json}
+python -c "import json; c=json.load(open('artifacts/country_clusters.json')); print(c['k'], c['silhouette'], c['n_countries_fit'], c['where_next'], c['assigned_from_older_data'])"
+```
+
+| Check | Expected |
+|---|---|
+| Clusters | `4 {'3': 0.287, '4': 0.299, '5': 0.298} 35` |
+| Where next | `['Tanzania']` |
+| Older data | `{'Rwanda': 2017}`: placed, not fitted |
+
+- [ ] In the app, **Countries** is in the nav. The page shows the map, "What each market type means" and "Country detail".
+- [ ] Rwanda's detail card has the "older data" note, and Rwanda is never "where next".
+- [ ] Rerunning `make countries` gives the same files (`git status` clean).
+- [ ] `pytest -q tests/test_countries.py` passes.
+
+## Step 17 — LLM rewrite (optional, off by default)
+
+```bash
+pytest -q tests/test_llm.py
+LLM_ENABLED=false python -c "from greenlend.service import get_service; from greenlend.presets import PRESETS; print(get_service().explain(PRESETS[0]['profile'])['source'])"
+LLM_ENABLED=true  python -c "from greenlend.service import get_service; from greenlend.presets import PRESETS; s=get_service(); print([s.explain(p['profile'])['source'] for p in PRESETS], s.health()['llm'])"
+make llm-cache ARGS="--dry-run"        # the 15 templates that would be sent (no call, no cost)
+```
+
+| Check | Expected |
+|---|---|
+| Off | `template` |
+| On (pre-built rewrites, no live call) | `['llm', 'llm', 'llm', 'llm', 'llm']`, `prebuilt 15`, `stats {'prebuilt_hit': 5}` |
+| Dry run | 5 presets + 10 groups |
+
+- [ ] `artifacts/llm/rewrites.json`: 15 entries, all `"reviewed": true`. Read a few: each keeps the score and the product, adds no advice, and has no "%", "probability" or "because".
+- [ ] With a wrong key or no network and `LLM_ENABLED=true`, a profile that isn't pre-built still returns within ~3 s with `source "template"`.
+- [ ] In the app, the score card shows "AI-written" under a rewrite and "Template" otherwise.
+- [ ] On Render (after the key is set as a secret and `LLM_ENABLED=true`): `/health → llm.enabled true`, `llm.prebuilt 15`.
+- [ ] `.env` is not tracked: `git check-ignore -v .env`.
+
 ---
 
 ## Before the demo (5 minutes)
@@ -308,5 +389,7 @@ curl -s --max-time 60 https://greenlend-api.onrender.com/health > /dev/null   # 
 python scripts/smoke_demo.py --country Kenya                                   # must end with "DEMO FLOW OK"
 ```
 
+- [ ] `curl -s https://greenlend-api.onrender.com/health` shows both `model_versions` (and `llm.enabled` if Step 17 is on).
 - [ ] Open the deployed UI on your phone and run one preset and one cohort click.
+- [ ] Don't redeploy after recording the video: a redeploy wipes `decisions.sqlite` on Render.
 - [ ] Have the backup video ready.
